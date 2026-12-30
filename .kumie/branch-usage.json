@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "branches": {
+    "main": [
+      {
+        "user": "prankster-freedom",
+        "host": "pc-591cf4",
+        "worktree": "wt-main",
+        "since": "2026-12-30T17:18:58.832Z"
+      }
+    ]
+  }
+}
