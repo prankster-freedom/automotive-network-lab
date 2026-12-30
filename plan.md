@@ -1,6 +1,6 @@
 # 作業計画書: automotive-network-lab 仕様策定・環境構築
 
-最終更新: 2026-12-31 01:05 JST  
+最終更新: 2026-12-31 01:08 JST  
 対象リポジトリ: https://github.com/prankster-freedom/automotive-network-lab  
 参照ナレッジベース: https://github.com/prankster-freedom/prankster-freedom-knowledgebase
 
@@ -28,25 +28,26 @@
 - `knowledge/technology-map/automotive-software-companies.md`（関連企業・基盤 SW・ツール一覧）
 - `topics/work-history-2001-2017.md`（システム・SW アーキテクチャ、xILS/HIL 検証の背景）
 
-## 4. 全体フェーズと役割分担
+## 4. 全体フェーズと進捗
 
-| フェーズ | 担当 | 内容 | 状態 |
-| :--- | :--- | :--- | :--- |
-| **Phase 0: リポジトリ初期整備** | 開発環境 | `remote-board`（orphan）への作業計画 push、`main` への Lucivo 共通ルール・スキル一式移植 | 進行中 |
-| **Phase 1: 調査設計・DR プロンプト作成** | 開発環境 | 既存ナレッジ統合に基づく初期スコープ案と、Deep Research 用プロンプト（DR-1 / DR-2 / DR-3）の作成 | 次工程 |
-| **Phase 2: 広域サーベイ** | Web 版 Gemini Deep Research | DR-1（プロトコル動向・E2E 構成）、DR-2（Windows + Clang 対応 C/C++ OSS・仮想バス・プロファイリング）、DR-3（AAOS/VHAL・QNX・ハイパーバイザの通信性能影響と模擬手法）を個別実行 | 未着手 |
-| **Phase 3: 結果統合・補完調査・仕様確定** | 開発環境 | DR 結果と既存ナレッジの統合、一次情報の補完確認、新規リポジトリの具体仕様書（MVP〜段階拡張ロードマップ・単体/E2E アーキテクチャ・図解規約）の策定 | 未着手 |
-| **Phase 4: 実装開始（MVP）** | 開発環境 | `swe1 → swe2 → swe3 → test` に沿った MVP の設計・実装 | 未着手 |
+| フェーズ | 担当 | 内容 | 状態 | 成果物 |
+| :--- | :--- | :--- | :--- | :--- |
+| **Phase 0: リポジトリ初期整備** | 開発環境 | `remote-board`（orphan）作成、`main` への Lucivo 共通ルール・スキル一式移植 | **完了** | `main` (`b62e511`), `remote-board:plan.md` |
+| **Phase 1: 調査設計・DR プロンプト作成** | 開発環境 | 既存ナレッジ統合に基づく初期スコープ案と、Deep Research 用プロンプト（DR-1 / DR-2 / DR-3）の作成 | **完了** | `remote-board:phase1-scope.md`, `remote-board:deep-research-prompts.md` |
+| **Phase 2: 広域サーベイ** | Web 版 Gemini Deep Research | DR-1 / DR-2 / DR-3 を **3 本別々（並列実行可）** に実行 | **次工程（ユーザー実行待ち）** | DR-1 / DR-2 / DR-3 レポート |
+| **Phase 3: 結果統合・補完調査・仕様確定** | 開発環境 | DR 結果と既存ナレッジの統合、一次情報の補完確認、新規リポジトリの具体仕様書（MVP〜段階拡張ロードマップ・単体/E2E アーキテクチャ・図解規約）の策定 | 未着手 | 仕様書一式 |
+| **Phase 4: 実装開始（MVP）** | 開発環境 | `swe1 → swe2 → swe3 → test` に沿った MVP の設計・実装 | 未着手 | ソースコード・図解・UI |
 
 ## 5. Deep Research 実行方針（DR-1 / DR-2 / DR-3）
 
-1 本にまとめると調査の深さが薄まるため、**3 本を別々に実行（並列可）**する方針とする。
+1 本にまとめると調査密度が薄まるため、**3 本を別々に実行（並列実行可）**する。プロンプト本文は `deep-research-prompts.md` を参照。
 
 - **DR-1**: 車載ネットワークプロトコルの現在・今後と E2E 組み合わせパターン（2026 年時点）
 - **DR-2**: Windows + Clang 対応の C/C++ 車載プロトコル OSS 実装・PC 単体仮想ネットワーク代替・プロファイリング基盤
 - **DR-3**: AAOS / VHAL・QNX・ハイパーバイザの通信性能影響と PC 1 台での模擬アプローチ
 
-## 6. 次のアクション
+## 6. 次のアクション（Phase 2 → Phase 3）
 
-1. `main` ブランチへ Lucivo の最新共通ルール・スキル一式を移植・push。
-2. Phase 1 を実施し、`phase1-scope.md` と `deep-research-prompts.md` を本ブランチ（`remote-board`）へ push。
+1. ユーザーが `deep-research-prompts.md` の DR-1 / DR-2 / DR-3 を Web 版 Gemini Deep Research で実行（並列可）。
+2. 得られたレポートをチャット共有または `remote-board`（例: `dr-results/`）へ格納。
+3. Phase 3 を開始し、結果統合・不足箇所の補完調査・新規リポジトリの具体仕様書策定へ進む。
