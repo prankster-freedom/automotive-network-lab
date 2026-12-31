@@ -1,6 +1,6 @@
 # automotive-network-lab
 
-版: **0.1.0**（MVP 開発中・未リリース）
+版: **0.1.0**
 
 PC 1 台完結で車載ネットワークプロトコルの単体リファレンス実装・4 種図解（Lucivo 互換）・組み合わせ E2E 性能評価ワークベンチを提供する実験環境です。
 
@@ -67,12 +67,8 @@ ctest --preset linux-clang-release -L L3 --output-on-failure
 
 ## リリースノート
 
-### 未リリース（0.1.0 開発中）
+### 0.1.0（2027-01-01）
 
-- build: CMake 3.30+ / Ninja / vcpkg（`hdr-histogram`・`glaze`・`gtest`・Boost・`ixwebsocket 13.0.0`・`cpp-httplib 0.73.0`・`Perfetto C SDK v60.0`・`iso14229 0.11.0`・`Open1722 v0.9.8`・`vsomeip 3.8.0`）ビルド骨格と Windows `clang-cl` + Node 26 UI CI を追加
-- feat(engine): コア基盤 4 モジュール、`engine/gateway`、Tier 1 プロトコル 2 単位（`can_uds_doip`・`someip_avtp`）、`engine/control`（REST/WS 制御サーバー・宣言的 E2E シナリオ・差分比較・`anl_engine` CLI）、L1 13 本 / L2 10 本 / L3 1 本のテストを実装
-- feat(engine): Tier 2 アダプタ（`Fast DDS 3.6.3`・`Eclipse Zenoh 1.10.2`・`ASAM SOVD/SOVD2UDS`・`Vector XCPlite V2.5.0`）と標準シナリオ `A-2`/`B-1`、L1/L2/L3 テストを実装
-- feat(engine): Tier 3 アダプタ（`OpenSSL 3.5.10` SecOC/PQC・`ngtcp2`/`nghttp3` HTTP/3 QUIC・COVESA VSS/uProtocol/`paho-mqttpp3` MQTT 5.0・LIN/10BASE-T1S/TSN モデル）と標準シナリオ `B-2`/`C-1`/`C-2`、L1/L2/L3 テストを実装
-- feat(ui): Node.js 26 LTS + TypeScript + Vite による Bento Grid ワークベンチ UI（実行制御・シナリオトポロジ構成プレビュー・動的障害注入・リアルタイム 6 境界グラフ・差分比較・アーティファクト導線・Light/Dark 切替）と Vitest / Playwright テストを実装
-- chore(ci): L0 自動監査ツール（`tools/audit_repo.cjs`: Lucivo 4 種図解・サイドカー整合・全 7 シナリオ検証・GPL/LGPL 非同梱・相対リンク切れ検査）の CI 組込と PR 重複実行抑止を実施
-- doc: 要求仕様書・設計書・DTP デザイン仕様書（ラフ・素材台帳含む）・テスト仕様書・リポジトリ固有規約・Tier 1〜3 プロトコル 4 種図解リファレンス（全 6 単位）を追加
+- feat: CAN/FD/XL・UDS/DoCAN・DoIP・SOME/IP・IEEE 1722 ACF・Fast DDS・Zenoh・ASAM SOVD/SOVD2UDS・XCP・SecOC/PQC・HTTP/3 (QUIC)・VSS/uProtocol/MQTT 5.0 の単体リファレンス実装および 4 種図解リファレンスを追加しました
+- feat: 6 境界遅延計測・Platform Profile 模擬・動的障害注入・構成差し替え差分比較・全 6 種の標準ベンチマークシナリオに対応したヘッドレス E2E 計測エンジンおよび Web ワークベンチ UI を追加しました
+- feat: Wireshark（`.pcapng`）・Perfetto UI（`.pftrace`）・JSON/CSV 向けの計測アーティファクト出力機能を追加しました
