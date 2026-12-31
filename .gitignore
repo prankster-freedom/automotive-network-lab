@@ -1,0 +1,20 @@
+# 一時作業・ローカル検証・ビルド成果物
+work/
+build/
+out/
+vcpkg_installed/
+CMakeUserPresets.json
+
+# エディタ・LSP キャッシュ
+.vs/
+.vscode/
+.cache/
+compile_commands.json
+
+# 生成トレース・キャプチャ
+*.pftrace
+*.pcapng
+
+# Node.js / UI（将来）
+node_modules/
+dist/
