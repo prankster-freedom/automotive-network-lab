@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <cstdlib>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -13,10 +14,37 @@ namespace {
 
 std::string SourcePath(const std::string& rel) { return std::string(ANL_SOURCE_DIR) + "/" + rel; }
 
+// 環境変数 ANL_EXPORT_L4_SAMPLES_DIR が指定されている場合、L4 外部ツール目視確認用
+// (.pcapng / .pftrace / summary.json / metrics.csv) に出力を保持する。
+struct ScopedOutDir {
+  std::filesystem::path path;
+  bool keep = false;
+
+  explicit ScopedOutDir(const std::string& name) {
+    const char* export_root = std::getenv("ANL_EXPORT_L4_SAMPLES_DIR");
+    if (export_root != nullptr && export_root[0] != '\0') {
+      path = std::filesystem::path(export_root) / name;
+      keep = true;
+    } else {
+      path = std::filesystem::temp_directory_path() / ("anl_e2e_" + name);
+      keep = false;
+    }
+    std::error_code ec;
+    std::filesystem::remove_all(path, ec);
+    std::filesystem::create_directories(path, ec);
+  }
+
+  ~ScopedOutDir() {
+    if (!keep) {
+      std::error_code ec;
+      std::filesystem::remove_all(path, ec);
+    }
+  }
+};
+
 TEST(HeadlessE2ETest, CanFdZcu1722SomeipAndAblationComparison) {
-  const auto out_root = std::filesystem::temp_directory_path() / "anl_e2e_canfd_zcu_1722_someip";
-  std::error_code ec;
-  std::filesystem::remove_all(out_root, ec);
+  ScopedOutDir out_guard("a1_canfd_zcu_1722_someip");
+  const auto& out_root = out_guard.path;
 
   anl::control::ScenarioDefinition base_scen;
   std::string err;
@@ -63,14 +91,11 @@ TEST(HeadlessE2ETest, CanFdZcu1722SomeipAndAblationComparison) {
   // Baseline vs AAOS VHAL 差分比較（Platform Profile による遅延増加を確認）
   const auto diff = anl::control::ComputeMetricsDiff(base_res.snapshot, det1.snapshot);
   EXPECT_GT(diff.total_latency.p99_delta_us, 0.0);
-
-  std::filesystem::remove_all(out_root, ec);
 }
 
 TEST(HeadlessE2ETest, DoipToUdsDocanEndToEnd) {
-  const auto out_dir = std::filesystem::temp_directory_path() / "anl_e2e_doip_uds_docan";
-  std::error_code ec;
-  std::filesystem::remove_all(out_dir, ec);
+  ScopedOutDir out_guard("doip_uds_docan");
+  const auto& out_dir = out_guard.path;
 
   anl::control::ScenarioDefinition scen;
   std::string err;
@@ -97,14 +122,11 @@ TEST(HeadlessE2ETest, DoipToUdsDocanEndToEnd) {
       << err;
   EXPECT_EQ(reloaded.run_id, "e2e-doip-uds");
   EXPECT_EQ(reloaded.sample_count, res.snapshot.sample_count);
-
-  std::filesystem::remove_all(out_dir, ec);
 }
 
 TEST(HeadlessE2ETest, A2ControlLoopXcpDaqAndCanContention) {
-  const auto out_dir = std::filesystem::temp_directory_path() / "anl_e2e_a2_xcp_can";
-  std::error_code ec;
-  std::filesystem::remove_all(out_dir, ec);
+  ScopedOutDir out_guard("a2_ctrl_xcp_can");
+  const auto& out_dir = out_guard.path;
 
   anl::control::ScenarioDefinition scen;
   std::string err;
@@ -120,13 +142,11 @@ TEST(HeadlessE2ETest, A2ControlLoopXcpDaqAndCanContention) {
     EXPECT_TRUE(a.exists) << a.name;
     EXPECT_GT(a.size_bytes, 0U) << a.name;
   }
-  std::filesystem::remove_all(out_dir, ec);
 }
 
 TEST(HeadlessE2ETest, B1AdasisFastDdsVsZenohComparison) {
-  const auto out_root = std::filesystem::temp_directory_path() / "anl_e2e_b1_dds_zenoh";
-  std::error_code ec;
-  std::filesystem::remove_all(out_root, ec);
+  ScopedOutDir out_guard("b1_adasis_dds_zenoh");
+  const auto& out_root = out_guard.path;
 
   anl::control::ScenarioDefinition dds_scen;
   std::string err;
@@ -151,14 +171,11 @@ TEST(HeadlessE2ETest, B1AdasisFastDdsVsZenohComparison) {
   EXPECT_EQ(diff.baseline_run_id, "e2e-b1-fastdds");
   EXPECT_EQ(diff.candidate_run_id, "e2e-b1-zenoh");
   EXPECT_FALSE(anl::control::SerializeMetricsDiffJson(diff).empty());
-
-  std::filesystem::remove_all(out_root, ec);
 }
 
 TEST(HeadlessE2ETest, B2QnxMeterVsHvAaosComparison) {
-  const auto out_root = std::filesystem::temp_directory_path() / "anl_e2e_b2_qnx_vs_aaos";
-  std::error_code ec;
-  std::filesystem::remove_all(out_root, ec);
+  ScopedOutDir out_guard("b2_qnx_vs_hv_aaos");
+  const auto& out_root = out_guard.path;
 
   anl::control::ScenarioDefinition base_scen;
   std::string err;
@@ -186,14 +203,11 @@ TEST(HeadlessE2ETest, B2QnxMeterVsHvAaosComparison) {
   const auto diff = anl::control::ComputeMetricsDiff(qnx_res.snapshot, aaos_res.snapshot);
   EXPECT_GT(diff.total_latency.p99_delta_us, 0.0);
   EXPECT_GT(aaos_res.snapshot.total_latency.p99_us, qnx_res.snapshot.total_latency.p99_us);
-
-  std::filesystem::remove_all(out_root, ec);
 }
 
 TEST(HeadlessE2ETest, C1H3PqcSovdDiagComparison) {
-  const auto out_root = std::filesystem::temp_directory_path() / "anl_e2e_c1_h3_pqc_sovd";
-  std::error_code ec;
-  std::filesystem::remove_all(out_root, ec);
+  ScopedOutDir out_guard("c1_h3_pqc_sovd");
+  const auto& out_root = out_guard.path;
 
   anl::control::ScenarioDefinition pqc_scen;
   std::string err;
@@ -223,14 +237,11 @@ TEST(HeadlessE2ETest, C1H3PqcSovdDiagComparison) {
   const auto diff = anl::control::ComputeMetricsDiff(cls_res.snapshot, pqc_res.snapshot);
   EXPECT_EQ(diff.baseline_run_id, "e2e-c1-classical");
   EXPECT_EQ(diff.candidate_run_id, "e2e-c1-pqc");
-
-  std::filesystem::remove_all(out_root, ec);
 }
 
 TEST(HeadlessE2ETest, C2VssUprotocolMqttV2cEndToEnd) {
-  const auto out_dir = std::filesystem::temp_directory_path() / "anl_e2e_c2_vss_mqtt";
-  std::error_code ec;
-  std::filesystem::remove_all(out_dir, ec);
+  ScopedOutDir out_guard("c2_vss_uprotocol_mqtt");
+  const auto& out_dir = out_guard.path;
 
   anl::control::ScenarioDefinition scen;
   std::string err;
@@ -248,8 +259,6 @@ TEST(HeadlessE2ETest, C2VssUprotocolMqttV2cEndToEnd) {
     EXPECT_TRUE(a.exists) << a.name;
     EXPECT_GT(a.size_bytes, 0U) << a.name;
   }
-
-  std::filesystem::remove_all(out_dir, ec);
 }
 
 }  // namespace
