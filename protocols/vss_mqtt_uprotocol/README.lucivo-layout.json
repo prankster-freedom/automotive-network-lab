@@ -1,0 +1,23 @@
+{
+  "v": 1,
+  "diagrams": {
+    "vss_mqtt_net": {
+      "v": 1,
+      "diagram": "flowchart",
+      "nodes": {},
+      "edges": {}
+    },
+    "vss_mqtt_dep": {
+      "v": 1,
+      "diagram": "flowchart",
+      "nodes": {},
+      "edges": {}
+    },
+    "vss_mqtt_pkg": {
+      "v": 1,
+      "diagram": "plantuml-package",
+      "nodes": {},
+      "edges": {}
+    }
+  }
+}

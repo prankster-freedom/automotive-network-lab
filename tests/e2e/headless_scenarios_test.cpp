@@ -155,4 +155,101 @@ TEST(HeadlessE2ETest, B1AdasisFastDdsVsZenohComparison) {
   std::filesystem::remove_all(out_root, ec);
 }
 
+TEST(HeadlessE2ETest, B2QnxMeterVsHvAaosComparison) {
+  const auto out_root = std::filesystem::temp_directory_path() / "anl_e2e_b2_qnx_vs_aaos";
+  std::error_code ec;
+  std::filesystem::remove_all(out_root, ec);
+
+  anl::control::ScenarioDefinition base_scen;
+  std::string err;
+  ASSERT_TRUE(anl::control::LoadScenarioFile(
+      SourcePath("scenarios/topologies/b2_qnx_meter_vs_hv_aaos_ivi.json"), base_scen, &err))
+      << err;
+
+  auto qnx_scen = base_scen;
+  qnx_scen.profile_name = "Qnx8IoSockRt";
+  const auto qnx_res = anl::control::E2EScenarioRunner::RunBatch(
+      qnx_scen, (out_root / "qnx_rt").string(), "e2e-b2-qnx");
+  EXPECT_EQ(qnx_res.status, "completed") << qnx_res.failure_reason;
+  EXPECT_TRUE(qnx_res.passed_thresholds) << qnx_res.failure_reason;
+  EXPECT_GE(qnx_res.snapshot.sample_count, 32U);
+
+  auto aaos_scen = base_scen;
+  aaos_scen.profile_name = "AaosVhalCarService";
+  const auto aaos_res = anl::control::E2EScenarioRunner::RunBatch(
+      aaos_scen, (out_root / "hv_aaos").string(), "e2e-b2-hv-aaos");
+  EXPECT_EQ(aaos_res.status, "completed") << aaos_res.failure_reason;
+  EXPECT_TRUE(aaos_res.passed_thresholds) << aaos_res.failure_reason;
+  EXPECT_GE(aaos_res.snapshot.sample_count, 32U);
+
+  // 単一 SoC 構成において Hypervisor + AAOS IVI 経路は QNX RT 安全メータより p99 が増大する。
+  const auto diff = anl::control::ComputeMetricsDiff(qnx_res.snapshot, aaos_res.snapshot);
+  EXPECT_GT(diff.total_latency.p99_delta_us, 0.0);
+  EXPECT_GT(aaos_res.snapshot.total_latency.p99_us, qnx_res.snapshot.total_latency.p99_us);
+
+  std::filesystem::remove_all(out_root, ec);
+}
+
+TEST(HeadlessE2ETest, C1H3PqcSovdDiagComparison) {
+  const auto out_root = std::filesystem::temp_directory_path() / "anl_e2e_c1_h3_pqc_sovd";
+  std::error_code ec;
+  std::filesystem::remove_all(out_root, ec);
+
+  anl::control::ScenarioDefinition pqc_scen;
+  std::string err;
+  ASSERT_TRUE(anl::control::LoadScenarioFile(
+      SourcePath("scenarios/topologies/c1_h3_vs_tcp_sovd_pqc_diag.json"), pqc_scen, &err))
+      << err;
+  pqc_scen.traffic.message_count = 4;
+
+  const auto pqc_res = anl::control::E2EScenarioRunner::RunBatch(
+      pqc_scen, (out_root / "hybrid_pqc").string(), "e2e-c1-pqc");
+  EXPECT_EQ(pqc_res.status, "completed") << pqc_res.failure_reason;
+  EXPECT_TRUE(pqc_res.passed_thresholds) << pqc_res.failure_reason;
+  EXPECT_GE(pqc_res.snapshot.sample_count, 6U);
+  for (const auto& a : pqc_res.artifacts) {
+    EXPECT_TRUE(a.exists) << a.name;
+    EXPECT_GT(a.size_bytes, 0U) << a.name;
+  }
+
+  auto classical_scen = pqc_scen;
+  classical_scen.nodes[0].transport_mode = "classical_x25519";
+  classical_scen.nodes[1].transport_mode = "ecdsa_p256";
+  const auto cls_res = anl::control::E2EScenarioRunner::RunBatch(
+      classical_scen, (out_root / "classical").string(), "e2e-c1-classical");
+  EXPECT_EQ(cls_res.status, "completed") << cls_res.failure_reason;
+  EXPECT_GE(cls_res.snapshot.sample_count, 6U);
+
+  const auto diff = anl::control::ComputeMetricsDiff(cls_res.snapshot, pqc_res.snapshot);
+  EXPECT_EQ(diff.baseline_run_id, "e2e-c1-classical");
+  EXPECT_EQ(diff.candidate_run_id, "e2e-c1-pqc");
+
+  std::filesystem::remove_all(out_root, ec);
+}
+
+TEST(HeadlessE2ETest, C2VssUprotocolMqttV2cEndToEnd) {
+  const auto out_dir = std::filesystem::temp_directory_path() / "anl_e2e_c2_vss_mqtt";
+  std::error_code ec;
+  std::filesystem::remove_all(out_dir, ec);
+
+  anl::control::ScenarioDefinition scen;
+  std::string err;
+  ASSERT_TRUE(anl::control::LoadScenarioFile(
+      SourcePath("scenarios/topologies/c2_vss_uprotocol_mqtt_v2c.json"), scen, &err))
+      << err;
+  scen.traffic.message_count = 8;
+
+  const auto res =
+      anl::control::E2EScenarioRunner::RunBatch(scen, out_dir.string(), "e2e-c2-vss-mqtt");
+  EXPECT_EQ(res.status, "completed") << res.failure_reason;
+  EXPECT_TRUE(res.passed_thresholds) << res.failure_reason;
+  EXPECT_GE(res.snapshot.sample_count, 8U);
+  for (const auto& a : res.artifacts) {
+    EXPECT_TRUE(a.exists) << a.name;
+    EXPECT_GT(a.size_bytes, 0U) << a.name;
+  }
+
+  std::filesystem::remove_all(out_dir, ec);
+}
+
 }  // namespace

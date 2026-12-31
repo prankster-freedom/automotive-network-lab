@@ -1,0 +1,71 @@
+{
+  "scenario_id": "c2_vss_uprotocol_mqtt_v2c",
+  "title": "C-2 標準ベンチマーク: COVESA VSS → uProtocol → MQTT 5.0 V2C テレメトリ集約",
+  "description": "車内ドメインの COVESA VSS 信号を SecOC 認証＋uProtocol 封入（UUri / UMessage）を経て Paho MQTT 5.0 クライアントからクラウド模擬ブローカーへ集約配信する V2C 標準ベンチマーク。",
+  "use_case": "C-2",
+  "topology_kind": "c2_vss_uprotocol_mqtt_v2c",
+  "profile_name": "NativeBaseline",
+  "nodes": [
+    {
+      "id": "vss_feeder",
+      "role": "client",
+      "protocol_id": "secoc_pqc",
+      "transport_mode": "secoc_cmac",
+      "local_ip": "127.0.0.1",
+      "local_port": 0
+    },
+    {
+      "id": "tcu_uprotocol_bridge",
+      "role": "gateway",
+      "protocol_id": "vss_mqtt",
+      "transport_mode": "mqtt5_loopback",
+      "local_ip": "127.0.0.1",
+      "local_port": 0
+    },
+    {
+      "id": "v2c_cloud_broker",
+      "role": "server",
+      "protocol_id": "vss_mqtt",
+      "transport_mode": "mqtt5_loopback",
+      "local_ip": "127.0.0.1",
+      "local_port": 0
+    }
+  ],
+  "links": [
+    {
+      "id": "link_vss_secoc",
+      "source": "vss_feeder",
+      "target": "tcu_uprotocol_bridge",
+      "protocol_id": "secoc_pqc",
+      "bandwidth_bps": 2000000,
+      "base_delay_us": 60.0,
+      "jitter_us": 10.0,
+      "loss_rate": 0.0,
+      "profile_name": "NativeBaseline"
+    },
+    {
+      "id": "link_tcu_mqtt5",
+      "source": "tcu_uprotocol_bridge",
+      "target": "v2c_cloud_broker",
+      "protocol_id": "vss_mqtt",
+      "bandwidth_bps": 20000000,
+      "base_delay_us": 500.0,
+      "jitter_us": 80.0,
+      "loss_rate": 0.0,
+      "profile_name": "NativeBaseline"
+    }
+  ],
+  "traffic": {
+    "period_us": 10000,
+    "message_count": 16,
+    "payload_bytes": 128,
+    "continuous_interval_ms": 180,
+    "seed": 606,
+    "clock_strategy": "virtual",
+    "enable_vsomeip_hop": false
+  },
+  "thresholds": {
+    "max_p99_us": 500000.0,
+    "max_loss_rate": 0.05
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "v": 1,
+  "diagrams": {
+    "secoc_pqc_net": {
+      "v": 1,
+      "diagram": "flowchart",
+      "nodes": {},
+      "edges": {}
+    },
+    "secoc_pqc_dep": {
+      "v": 1,
+      "diagram": "flowchart",
+      "nodes": {},
+      "edges": {}
+    },
+    "secoc_pqc_pkg": {
+      "v": 1,
+      "diagram": "plantuml-package",
+      "nodes": {},
+      "edges": {}
+    }
+  }
+}

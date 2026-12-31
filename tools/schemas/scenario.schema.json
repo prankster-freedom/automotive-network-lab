@@ -23,7 +23,10 @@
         "canfd_zcu_1722_someip",
         "doip_uds_docan",
         "a2_ctrl_xcp_can_contention",
-        "b1_adasis_someip_dds_zenoh"
+        "b1_adasis_someip_dds_zenoh",
+        "b2_qnx_meter_vs_hv_aaos_ivi",
+        "c1_h3_vs_tcp_sovd_pqc_diag",
+        "c2_vss_uprotocol_mqtt_v2c"
       ]
     },
     "profile_name": {

@@ -40,9 +40,17 @@
       ]
     },
     "security": {
-      "description": "SecOC / TLS 1.3 + PQC 評価用依存（Tier 3 以降）",
+      "description": "SecOC / TLS 1.3 + PQC / HTTP/3 / MQTT 5.0 評価用依存（Tier 3 以降）",
       "dependencies": [
-        "openssl"
+        "openssl",
+        {
+          "name": "ngtcp2",
+          "features": [
+            "openssl"
+          ]
+        },
+        "nghttp3",
+        "paho-mqttpp3"
       ]
     }
   }

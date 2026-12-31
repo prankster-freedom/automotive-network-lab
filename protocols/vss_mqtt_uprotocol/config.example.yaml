@@ -1,0 +1,10 @@
+# COVESA VSS / uProtocol / MQTT 5.0 単体設定例（FR-003）
+node_id: tcu_uprotocol_bridge
+protocol_id: vss_mqtt
+transport_mode: mqtt5_loopback
+scenario_mode: normal
+period_us: 10000
+message_count: 16
+payload_bytes: 128
+local_ip: 127.0.0.1
+profile_name: NativeBaseline

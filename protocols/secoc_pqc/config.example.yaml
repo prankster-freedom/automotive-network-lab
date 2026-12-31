@@ -1,0 +1,10 @@
+# SecOC / TLS 1.3 + PQC / HTTP/3 単体設定例（FR-003）
+node_id: ota_cloud_client
+protocol_id: http3_quic
+transport_mode: pqc_x25519mlkem768
+scenario_mode: normal
+period_us: 20000
+message_count: 8
+payload_bytes: 2420
+local_ip: 127.0.0.1
+profile_name: NativeBaseline

@@ -22,7 +22,7 @@
         "CMAKE_CXX_COMPILER": "clang-cl",
         "CMAKE_TOOLCHAIN_FILE": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
         "VCPKG_TARGET_TRIPLET": "x64-windows",
-        "VCPKG_MANIFEST_FEATURES": "control;tier2",
+        "VCPKG_MANIFEST_FEATURES": "control;tier2;security",
         "ANL_BUILD_TESTS": "ON"
       }
     },
@@ -42,7 +42,7 @@
         "CMAKE_CXX_COMPILER": "clang-cl",
         "CMAKE_TOOLCHAIN_FILE": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
         "VCPKG_TARGET_TRIPLET": "x64-windows",
-        "VCPKG_MANIFEST_FEATURES": "control;tier2",
+        "VCPKG_MANIFEST_FEATURES": "control;tier2;security",
         "ANL_BUILD_TESTS": "ON"
       }
     },
@@ -61,7 +61,7 @@
         "CMAKE_C_COMPILER": "clang",
         "CMAKE_CXX_COMPILER": "clang++",
         "CMAKE_TOOLCHAIN_FILE": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
-        "VCPKG_MANIFEST_FEATURES": "control;tier2",
+        "VCPKG_MANIFEST_FEATURES": "control;tier2;security",
         "ANL_BUILD_TESTS": "ON"
       }
     },
@@ -80,7 +80,7 @@
         "CMAKE_C_COMPILER": "clang",
         "CMAKE_CXX_COMPILER": "clang++",
         "CMAKE_TOOLCHAIN_FILE": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
-        "VCPKG_MANIFEST_FEATURES": "control;tier2",
+        "VCPKG_MANIFEST_FEATURES": "control;tier2;security",
         "ANL_BUILD_TESTS": "ON"
       }
     }
