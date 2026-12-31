@@ -1,0 +1,24 @@
+{
+  "unicast": "127.0.0.1",
+  "logging": {
+    "level": "warning",
+    "console": "false"
+  },
+  "applications": [
+    { "name": "anl_timeout_test_svc", "id": "0x116d" },
+    { "name": "anl_timeout_test_cli", "id": "0x126d" }
+  ],
+  "services": [
+    {
+      "service": "0x4599",
+      "instance": "0x0001",
+      "reliable": { "port": "31509", "enable-magic-cookies": "false" }
+    }
+  ],
+  "max-payload-size-unreliable": "8352",
+  "max-payload-size-reliable": "65536",
+  "routing": "anl_timeout_test_svc",
+  "service-discovery": {
+    "enable": "false"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "unicast": "127.0.0.1",
+  "logging": {
+    "level": "warning",
+    "console": "false"
+  },
+  "applications": [
+    { "name": "anl_tp_test_svc", "id": "0x1165" },
+    { "name": "anl_tp_test_cli", "id": "0x1265" }
+  ],
+  "services": [
+    {
+      "service": "0x4545",
+      "instance": "0x0001",
+      "unreliable": "31501",
+      "someip-tp": {
+        "client-to-service": [ { "method": "0x0421", "max-segment-length": "1392", "separation-time": "0" } ],
+        "service-to-client": [ { "method": "0x0421", "max-segment-length": "1392", "separation-time": "0" } ]
+      }
+    }
+  ],
+  "max-payload-size-unreliable": "8352",
+  "max-payload-size-reliable": "65536",
+  "routing": "anl_tp_test_svc",
+  "service-discovery": {
+    "enable": "false"
+  }
+}
