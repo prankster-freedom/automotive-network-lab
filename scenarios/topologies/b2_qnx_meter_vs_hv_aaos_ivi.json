@@ -1,0 +1,71 @@
+{
+  "scenario_id": "b2_qnx_meter_vs_hv_aaos_ivi",
+  "title": "B-2 標準ベンチマーク: 単一 SoC QNX 安全メータ vs Hypervisor VirtIO + AAOS IVI 対比",
+  "description": "同一トラフィック・同一シードに対して、QNX 8 io-sock RT 安全クラスタ経路と Type-1 Hypervisor VirtIO + AAOS VHAL/CarService ゲスト経路の 6 境界遅延（特に T4-T3 IPC / T5-T4 競合・GC テール）を対比評価する標準ベンチマーク。",
+  "use_case": "B-2",
+  "topology_kind": "b2_qnx_meter_vs_hv_aaos_ivi",
+  "profile_name": "AaosVhalCarService",
+  "nodes": [
+    {
+      "id": "qnx_host_gw",
+      "role": "gateway",
+      "protocol_id": "can_fd_xl",
+      "transport_mode": "can_fd",
+      "local_ip": "127.0.0.10",
+      "local_port": 0
+    },
+    {
+      "id": "qnx_safety_cluster",
+      "role": "server",
+      "protocol_id": "avtp_1722",
+      "transport_mode": "ntscf",
+      "local_ip": "127.0.0.20",
+      "local_port": 0
+    },
+    {
+      "id": "aaos_ivi_guest",
+      "role": "server",
+      "protocol_id": "avtp_1722",
+      "transport_mode": "ntscf",
+      "local_ip": "127.0.0.21",
+      "local_port": 0
+    }
+  ],
+  "links": [
+    {
+      "id": "link_qnx_cluster",
+      "source": "qnx_host_gw",
+      "target": "qnx_safety_cluster",
+      "protocol_id": "avtp_1722",
+      "bandwidth_bps": 1000000000,
+      "base_delay_us": 25.0,
+      "jitter_us": 5.0,
+      "loss_rate": 0.0,
+      "profile_name": "Qnx8IoSockRt"
+    },
+    {
+      "id": "link_hv_aaos_ivi",
+      "source": "qnx_host_gw",
+      "target": "aaos_ivi_guest",
+      "protocol_id": "avtp_1722",
+      "bandwidth_bps": 1000000000,
+      "base_delay_us": 90.0,
+      "jitter_us": 30.0,
+      "loss_rate": 0.0,
+      "profile_name": "AaosVhalCarService"
+    }
+  ],
+  "traffic": {
+    "period_us": 12000,
+    "message_count": 32,
+    "payload_bytes": 64,
+    "continuous_interval_ms": 150,
+    "seed": 404,
+    "clock_strategy": "virtual",
+    "enable_vsomeip_hop": false
+  },
+  "thresholds": {
+    "max_p99_us": 500000.0,
+    "max_loss_rate": 0.05
+  }
+}

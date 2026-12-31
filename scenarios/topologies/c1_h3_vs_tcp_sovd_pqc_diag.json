@@ -1,0 +1,71 @@
+{
+  "scenario_id": "c1_h3_vs_tcp_sovd_pqc_diag",
+  "title": "C-1 標準ベンチマーク: HTTP/3 vs TCP ＋ SOVD→DoIP→DoCAN/UDS ＋ P-256 vs ML-DSA-44 署名",
+  "description": "遠隔診断・OTA 配布を模擬し、TLS 1.3 ハイブリッド PQC（X25519MLKEM768）＋ HTTP/3 (QUIC) / TCP、SOVD→SOVD2UDS→DoIP→DoCAN/UDS 中継、および古典 ECDSA P-256 (64 B) vs 耐量子 ML-DSA-44 (2,420 B) 署名の転送・検証コストを比較する標準ベンチマーク。",
+  "use_case": "C-1",
+  "topology_kind": "c1_h3_vs_tcp_sovd_pqc_diag",
+  "profile_name": "NativeBaseline",
+  "nodes": [
+    {
+      "id": "ota_cloud_client",
+      "role": "client",
+      "protocol_id": "http3_quic",
+      "transport_mode": "pqc_x25519mlkem768",
+      "local_ip": "127.0.0.1",
+      "local_port": 0
+    },
+    {
+      "id": "tcu_sovd_gw",
+      "role": "gateway",
+      "protocol_id": "sovd_uds",
+      "transport_mode": "ml_dsa_44",
+      "local_ip": "127.0.0.1",
+      "local_port": 0
+    },
+    {
+      "id": "target_ecu_docan",
+      "role": "server",
+      "protocol_id": "can_uds_doip",
+      "transport_mode": "docan_isotp",
+      "local_ip": "127.0.0.20",
+      "local_port": 0
+    }
+  ],
+  "links": [
+    {
+      "id": "link_v2c_h3",
+      "source": "ota_cloud_client",
+      "target": "tcu_sovd_gw",
+      "protocol_id": "http3_quic",
+      "bandwidth_bps": 50000000,
+      "base_delay_us": 1500.0,
+      "jitter_us": 200.0,
+      "loss_rate": 0.0,
+      "profile_name": "NativeBaseline"
+    },
+    {
+      "id": "link_sovd_doip",
+      "source": "tcu_sovd_gw",
+      "target": "target_ecu_docan",
+      "protocol_id": "sovd_uds",
+      "bandwidth_bps": 100000000,
+      "base_delay_us": 150.0,
+      "jitter_us": 25.0,
+      "loss_rate": 0.0,
+      "profile_name": "NativeBaseline"
+    }
+  ],
+  "traffic": {
+    "period_us": 20000,
+    "message_count": 8,
+    "payload_bytes": 2420,
+    "continuous_interval_ms": 200,
+    "seed": 505,
+    "clock_strategy": "virtual",
+    "enable_vsomeip_hop": false
+  },
+  "thresholds": {
+    "max_p99_us": 500000.0,
+    "max_loss_rate": 0.05
+  }
+}

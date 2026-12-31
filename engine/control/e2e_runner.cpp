@@ -7,6 +7,10 @@
 #include <random>
 
 #include "adapters/can_uds_doip/can_uds_doip_adapters.hpp"
+#include "adapters/sec_v2c/bus_slot_models.hpp"
+#include "adapters/sec_v2c/http3_quic_adapter.hpp"
+#include "adapters/sec_v2c/secoc_pqc_crypto.hpp"
+#include "adapters/sec_v2c/vss_mqtt_uprotocol.hpp"
 #include "adapters/soa_diag_xcp/fastdds_adapter.hpp"
 #include "adapters/soa_diag_xcp/xcplite_adapter.hpp"
 #include "adapters/soa_diag_xcp/zenoh_adapter.hpp"
@@ -197,8 +201,15 @@ bool ExecuteCanFdZcu1722Slice(const ScenarioDefinition& scenario,
   avtp_rx.Stop();
   can_adapter.Stop();
 
-  for (auto ts : received_raw) {
-    ApplyDynamicFaultAndProfile(ts, clock.NowNs(), scenario, imp, pipeline, rng, out_traces);
+  for (std::size_t idx = 0; idx < received_raw.size(); ++idx) {
+    auto ts = received_raw[idx];
+    if (ts.signal_id == 0) {
+      ts.signal_id = 0x100ULL + idx;
+    }
+    const uint64_t pkt_now_ns = (ts.t1_bus_rx_ns > 0)
+                                    ? ts.t1_bus_rx_ns
+                                    : (1'000'000ULL + idx * scenario.traffic.period_us * 1000ULL);
+    ApplyDynamicFaultAndProfile(ts, pkt_now_ns, scenario, imp, pipeline, rng, out_traces);
   }
 
   if (run_vsomeip_hop) {
@@ -367,6 +378,168 @@ bool ExecuteB1AdasisSlice(const ScenarioDefinition& scenario, const RuntimeImpai
   return true;
 }
 
+bool ExecuteB2QnxVsAaosSlice(const ScenarioDefinition& scenario, const RuntimeImpairmentConfig& imp,
+                             anl::platform::PlatformPipeline& pipeline, std::mt19937_64& rng,
+                             uint32_t frame_count, uint64_t& seq_counter,
+                             const std::string& pcap_path,
+                             std::vector<anl::core::TraceTimestamps>& out_traces,
+                             std::string& out_error) {
+  std::vector<anl::core::TraceTimestamps> base_traces;
+  if (!ExecuteCanFdZcu1722Slice(scenario, imp, pipeline, rng, frame_count, seq_counter, pcap_path,
+                                false, "", base_traces, out_error)) {
+    return false;
+  }
+
+  // AAOS ゲスト経路では Type-1 Hypervisor VirtIO-net オーバーヘッドを追加合成する（B-2 対比）。
+  if (scenario.profile_name == "AaosVhalCarService") {
+    anl::platform::PlatformPipeline hv_pipeline(anl::platform::MakePresetConfig(
+        anl::platform::PresetId::kHypervisorVirtioNet, scenario.traffic.seed + 7919ULL));
+    ApplyStageToggles(hv_pipeline, imp);
+    for (auto ts : base_traces) {
+      if (ts.dropped) {
+        out_traces.push_back(ts);
+        continue;
+      }
+      anl::platform::SimulatedPacket pkt;
+      pkt.timestamps = ts;
+      pkt.ready_time_ns = ts.t5_app_callback_ns;
+      std::vector<anl::platform::SimulatedPacket> ready;
+      hv_pipeline.ProcessPacket(pkt, pkt.ready_time_ns, ready);
+      hv_pipeline.FlushAllDue(pkt.ready_time_ns + 50'000'000ULL, ready);
+      if (ready.empty()) {
+        ts.dropped = true;
+        out_traces.push_back(ts);
+      } else {
+        for (auto& rp : ready) {
+          rp.timestamps.FillRemainingFrom(rp.timestamps.t0_proto_tx_ns);
+          out_traces.push_back(rp.timestamps);
+        }
+      }
+    }
+    return true;
+  }
+
+  out_traces.insert(out_traces.end(), base_traces.begin(), base_traces.end());
+  return true;
+}
+
+bool ExecuteC1H3SovdPqcSlice(const ScenarioDefinition& scenario, const RuntimeImpairmentConfig& imp,
+                             anl::platform::PlatformPipeline& pipeline, std::mt19937_64& rng,
+                             uint32_t req_count, uint64_t& seq_counter, const std::string& out_dir,
+                             std::vector<anl::core::TraceTimestamps>& out_traces,
+                             std::string& out_error) {
+  bool use_hybrid_pqc = true;
+  anl::adapters::sec_v2c::PqcSigAlgorithm sig_alg =
+      anl::adapters::sec_v2c::PqcSigAlgorithm::kMlDsa44;
+  for (const auto& node : scenario.nodes) {
+    if (node.transport_mode == "classical_x25519") {
+      use_hybrid_pqc = false;
+    } else if (node.transport_mode == "ecdsa_p256") {
+      sig_alg = anl::adapters::sec_v2c::PqcSigAlgorithm::kEcdsaP256;
+    }
+  }
+
+  anl::adapters::sec_v2c::Http3QuicAdapter h3;
+  anl::adapters::sec_v2c::Http3QuicRunConfig h3_cfg;
+  h3_cfg.use_hybrid_pqc = use_hybrid_pqc;
+  h3_cfg.payload_bytes = scenario.traffic.payload_bytes;
+  h3_cfg.request_count = std::clamp<uint32_t>(req_count, 1, 8);
+  const auto h3_res = h3.RunLoopbackExchange(h3_cfg);
+  if (!h3_res.handshake_completed || !h3_res.payload_matched) {
+    out_error = "C-1 HTTP/3 QUIC 疎通失敗: " + h3_res.error;
+    return false;
+  }
+
+  const std::vector<uint8_t> manifest_payload(256, 0xC1);
+  const auto sig_res = anl::adapters::sec_v2c::RunPqcSignatureBenchmark(sig_alg, manifest_payload);
+  if (!sig_res.ok || !sig_res.verified) {
+    out_error = "C-1 PQC 署名検証失敗: " + sig_res.error;
+    return false;
+  }
+  const uint64_t verify_ns = static_cast<uint64_t>(std::max(1.0, sig_res.verify_us) * 1000.0);
+  const uint64_t period_ns = static_cast<uint64_t>(scenario.traffic.period_us) * 1000ULL;
+  uint64_t vclock_ns = 1'000'000ULL + seq_counter * period_ns;
+
+  for (auto ts : h3_res.traces) {
+    ++seq_counter;
+    const uint64_t measured_wire_ns =
+        (ts.t1_bus_rx_ns >= ts.t0_proto_tx_ns) ? (ts.t1_bus_rx_ns - ts.t0_proto_tx_ns) : 0ULL;
+    // 実時間 QUIC 計測値を仮想時刻軸へ写像し、後段 DoIP
+    // トランザクションと同一タイムラインに揃える。
+    ts.trace_id = seq_counter;
+    ts.msg_seq_id = seq_counter;
+    ts.signal_id = 0xC100ULL + seq_counter;
+    ts.t0_proto_tx_ns = vclock_ns;
+    ts.t1_bus_rx_ns = vclock_ns + measured_wire_ns;
+    ts.t2_hal_ingress_ns = 0;
+    ts.t3_ipc_ready_ns = 0;
+    ts.t4_ipc_delivered_ns = 0;
+    ts.t5_app_callback_ns = 0;
+    ts.FillRemainingFrom(ts.t0_proto_tx_ns);
+    ts.t4_ipc_delivered_ns = std::max(ts.t4_ipc_delivered_ns, ts.t3_ipc_ready_ns + verify_ns);
+    ts.t5_app_callback_ns = std::max(ts.t5_app_callback_ns, ts.t4_ipc_delivered_ns + 5'000ULL);
+    ApplyDynamicFaultAndProfile(ts, ts.t1_bus_rx_ns, scenario, imp, pipeline, rng, out_traces);
+    vclock_ns += period_ns;
+  }
+
+  // 下流の SOVD -> DoIP -> DoCAN/UDS トランザクションも連結実行する。
+  const uint32_t doip_tx = std::clamp<uint32_t>(req_count / 2, 1, 4);
+  return ExecuteDoipUdsSlice(scenario, imp, pipeline, rng, doip_tx, seq_counter, out_dir,
+                             out_traces, out_error);
+}
+
+bool ExecuteC2VssMqttSlice(const ScenarioDefinition& scenario, const RuntimeImpairmentConfig& imp,
+                           anl::platform::PlatformPipeline& pipeline, std::mt19937_64& rng,
+                           uint32_t msg_count, uint64_t& seq_counter,
+                           std::vector<anl::core::TraceTimestamps>& out_traces,
+                           std::string& out_error) {
+  anl::adapters::sec_v2c::SecOcConfig sec_cfg;
+  sec_cfg.key = {0x2B, 0x7E, 0x15, 0x16, 0x28, 0xAE, 0xD2, 0xA6,
+                 0xAB, 0xF7, 0x15, 0x88, 0x09, 0xCF, 0x4F, 0x3C};
+  sec_cfg.data_id = 0x2027;
+  const std::vector<uint8_t> sample_body(std::min<uint32_t>(scenario.traffic.payload_bytes, 64),
+                                         0x5A);
+  const auto auth = anl::adapters::sec_v2c::SecOcAuthenticator::Authenticate(sec_cfg, sample_body,
+                                                                             seq_counter + 1);
+  if (!auth.ok) {
+    out_error = "C-2 SecOC CMAC 生成失敗: " + auth.error;
+    return false;
+  }
+  const auto ver =
+      anl::adapters::sec_v2c::SecOcAuthenticator::Verify(sec_cfg, auth.secured_pdu, seq_counter);
+  if (!ver.authentic) {
+    out_error = "C-2 SecOC CMAC 検証失敗: " + ver.error;
+    return false;
+  }
+
+  const double plca_us =
+      anl::adapters::sec_v2c::ComputePlcaCycleDelayUs(1, scenario.traffic.payload_bytes, 3);
+  const auto tsn =
+      anl::adapters::sec_v2c::EvaluateTsnSlot(true, scenario.traffic.payload_bytes, 40);
+  const uint64_t bus_sec_overhead_ns = static_cast<uint64_t>(
+      (auth.compute_us + ver.verify_us + plca_us + tsn.total_delay_us) * 1000.0);
+
+  anl::adapters::sec_v2c::VssUprotocolMqttAdapter mqtt;
+  anl::adapters::sec_v2c::Mqtt5RunConfig mcfg;
+  mcfg.topic = "anl/vss/Vehicle/Speed";
+  mcfg.message_count = std::max<uint32_t>(1, msg_count);
+  mcfg.payload_bytes = scenario.traffic.payload_bytes;
+  mcfg.qos = 1;
+  const auto mres = mqtt.RunMqtt5V2cExchange(mcfg);
+  if (!mres.connected || !mres.payload_matched) {
+    out_error = "C-2 MQTT 5.0 疎通失敗: " + mres.error;
+    return false;
+  }
+  for (auto ts : mres.traces) {
+    ++seq_counter;
+    ts.trace_id = seq_counter;
+    ts.msg_seq_id = seq_counter;
+    ts.t1_bus_rx_ns += bus_sec_overhead_ns;
+    ApplyDynamicFaultAndProfile(ts, ts.t1_bus_rx_ns, scenario, imp, pipeline, rng, out_traces);
+  }
+  return true;
+}
+
 void EnsurePlaceholderPcapIfMissing(const std::string& out_dir) {
   namespace fs = std::filesystem;
   const fs::path pcap_path = fs::path(out_dir) / "capture.pcapng";
@@ -464,6 +637,17 @@ E2ERunResult E2EScenarioRunner::RunBatch(const ScenarioDefinition& scenario,
   } else if (scenario.topology_kind == "b1_adasis_someip_dds_zenoh") {
     ok = ExecuteB1AdasisSlice(scenario, initial_impairment, pipeline, rng,
                               scenario.traffic.message_count, seq_counter, traces, err);
+  } else if (scenario.topology_kind == "b2_qnx_meter_vs_hv_aaos_ivi") {
+    ok = ExecuteB2QnxVsAaosSlice(
+        scenario, initial_impairment, pipeline, rng, scenario.traffic.message_count, seq_counter,
+        (std::filesystem::path(output_dir) / "capture.pcapng").string(), traces, err);
+  } else if (scenario.topology_kind == "c1_h3_vs_tcp_sovd_pqc_diag") {
+    ok = ExecuteC1H3SovdPqcSlice(scenario, initial_impairment, pipeline, rng,
+                                 scenario.traffic.message_count, seq_counter, output_dir, traces,
+                                 err);
+  } else if (scenario.topology_kind == "c2_vss_uprotocol_mqtt_v2c") {
+    ok = ExecuteC2VssMqttSlice(scenario, initial_impairment, pipeline, rng,
+                               scenario.traffic.message_count, seq_counter, traces, err);
   } else {
     err = "未対応の topology_kind: " + scenario.topology_kind;
   }
@@ -614,6 +798,17 @@ void ActiveRunSession::WorkerLoop(TelemetryCallback on_telemetry) {
     } else if (scenario_.topology_kind == "b1_adasis_someip_dds_zenoh") {
       ok = ExecuteB1AdasisSlice(scenario_, cur_imp, pipeline, rng, 4, seq_counter, batch_traces,
                                 err);
+    } else if (scenario_.topology_kind == "b2_qnx_meter_vs_hv_aaos_ivi") {
+      const std::string pcap_path =
+          (cycle == 0) ? (std::filesystem::path(output_dir_) / "capture.pcapng").string() : "";
+      ok = ExecuteB2QnxVsAaosSlice(scenario_, cur_imp, pipeline, rng, 8, seq_counter, pcap_path,
+                                   batch_traces, err);
+    } else if (scenario_.topology_kind == "c1_h3_vs_tcp_sovd_pqc_diag") {
+      ok = ExecuteC1H3SovdPqcSlice(scenario_, cur_imp, pipeline, rng, 2, seq_counter,
+                                   (cycle == 0) ? output_dir_ : "", batch_traces, err);
+    } else if (scenario_.topology_kind == "c2_vss_uprotocol_mqtt_v2c") {
+      ok = ExecuteC2VssMqttSlice(scenario_, cur_imp, pipeline, rng, 4, seq_counter, batch_traces,
+                                 err);
     } else {
       ok = ExecuteDoipUdsSlice(scenario_, cur_imp, pipeline, rng, 2, seq_counter,
                                (cycle == 0) ? output_dir_ : "", batch_traces, err);

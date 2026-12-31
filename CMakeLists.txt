@@ -43,9 +43,16 @@ find_package(Boost CONFIG REQUIRED COMPONENTS filesystem)
 find_package(httplib CONFIG REQUIRED)
 find_package(ixwebsocket CONFIG REQUIRED)
 find_package(fastdds CONFIG REQUIRED)
+find_package(OpenSSL REQUIRED)
+find_package(ngtcp2 CONFIG REQUIRED)
+find_package(nghttp3 CONFIG REQUIRED)
+find_package(PahoMqttCpp CONFIG REQUIRED)
 
 set(ANL_HDR_HISTOGRAM_TARGET
   $<IF:$<TARGET_EXISTS:hdr_histogram::hdr_histogram>,hdr_histogram::hdr_histogram,hdr_histogram::hdr_histogram_static>
+)
+set(ANL_NGHTTP3_TARGET
+  $<IF:$<TARGET_EXISTS:nghttp3::nghttp3>,nghttp3::nghttp3,nghttp3::nghttp3_static>
 )
 
 # Perfetto C SDK v60.0（公式リリース資産・SHA256 固定）
@@ -445,6 +452,35 @@ if(WIN32)
 endif()
 anl_configure_target(anl_adapter_soa_diag_xcp)
 
+# ---- engine/adapters/sec_v2c (Tier 3: SecOC/PQC / HTTP/3 QUIC / VSS-uProtocol-MQTT5 / Bus Slot Models) ----
+add_library(anl_adapter_sec_v2c STATIC
+  engine/adapters/sec_v2c/secoc_pqc_crypto.cpp
+  engine/adapters/sec_v2c/bus_slot_models.cpp
+  engine/adapters/sec_v2c/http3_quic_adapter.cpp
+  engine/adapters/sec_v2c/vss_mqtt_uprotocol.cpp
+  engine/adapters/sec_v2c/register_tier3_adapters.cpp
+)
+target_compile_features(anl_adapter_sec_v2c PUBLIC cxx_std_20)
+target_include_directories(anl_adapter_sec_v2c PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/engine")
+target_link_libraries(anl_adapter_sec_v2c
+  PUBLIC
+    anl_gateway
+  PRIVATE
+    OpenSSL::SSL
+    OpenSSL::Crypto
+    ngtcp2::ngtcp2
+    ngtcp2::ngtcp2_crypto_ossl
+    ${ANL_NGHTTP3_TARGET}
+    PahoMqttCpp::paho-mqttpp3-shared
+    Threads::Threads
+)
+if(WIN32)
+  # Paho MQTT C++ 動的リンク時は Windows で PAHO_MQTTPP_IMPORTS が必須（ARC-BUILD-003）。
+  target_compile_definitions(anl_adapter_sec_v2c PRIVATE PAHO_MQTTPP_IMPORTS)
+  target_link_libraries(anl_adapter_sec_v2c PRIVATE ws2_32)
+endif()
+anl_configure_target(anl_adapter_sec_v2c)
+
 # ---- engine/control (REST/WS 制御サーバー・シナリオ読込・差分比較・E2E ランナー) ----
 add_library(anl_control STATIC
   engine/control/scenario_loader.cpp
@@ -461,6 +497,7 @@ target_link_libraries(anl_control
     anl_adapter_can_uds_doip
     anl_adapter_someip_avtp
     anl_adapter_soa_diag_xcp
+    anl_adapter_sec_v2c
   PRIVATE
     glaze::glaze
     httplib::httplib
@@ -511,6 +548,8 @@ if(ANL_BUILD_TESTS)
   )
   anl_add_test(diff_calc_test       L1 tests/unit/diff_calc_test.cpp       anl_control)
   anl_add_test(sovd_mapping_test    L1 tests/unit/sovd_mapping_test.cpp    anl_adapter_soa_diag_xcp)
+  anl_add_test(secoc_cmac_test      L1 tests/unit/secoc_cmac_test.cpp      anl_adapter_sec_v2c)
+  anl_add_test(pqc_size_test        L1 tests/unit/pqc_size_test.cpp        anl_adapter_sec_v2c)
 
   # L2 結合・契約テスト（doc/ADS.md 7 章 ARC-MAP-001 準拠）
   anl_add_test(clock_diag_test        L2 tests/integration/clock_diag_test.cpp        anl_core)
@@ -548,6 +587,10 @@ if(ANL_BUILD_TESTS)
     anl_adapter_soa_diag_xcp httplib::httplib)
   anl_add_test(xcp_daq_test            L2 tests/integration/xcp_daq_test.cpp
     anl_adapter_soa_diag_xcp)
+  anl_add_test(quic_pqc_tls_test       L2 tests/integration/quic_pqc_tls_test.cpp
+    anl_adapter_sec_v2c)
+  anl_add_test(vss_mqtt_test           L2 tests/integration/vss_mqtt_test.cpp
+    anl_adapter_sec_v2c)
 
   # L3 ヘッドレス E2E テスト（doc/ADS.md 7 章 ARC-MAP-001 準拠）
   anl_add_test(headless_scenarios_test L3 tests/e2e/headless_scenarios_test.cpp anl_control)
