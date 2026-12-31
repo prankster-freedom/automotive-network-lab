@@ -48,4 +48,42 @@ describe('topology summary', () => {
     expect(summary?.linkSummary).toContain('1650 µs');
     expect(summary?.trafficSummary).toContain('2420 B');
   });
+
+  it('summarizes grpc_vss and vhal node chains cleanly', () => {
+    const scenario: ScenarioDefinition = {
+      scenario_id: 'b2_canfd_vhal_grpc_aaos',
+      title: 'B-2 拡張: CAN FD → Remote VHAL (gRPC) → AAOS VHAL',
+      description: 'Remote VHAL over gRPC Streaming',
+      use_case: 'B-2',
+      topology_kind: 'b2_canfd_vhal_grpc_aaos',
+      profile_name: 'AaosVhalCarService',
+      nodes: [
+        { id: 'can_ecu', role: 'client', protocol_id: 'can_fd_xl', transport_mode: 'can_fd', local_ip: '127.0.0.10', local_port: 0 },
+        { id: 'zcu_vhal_host', role: 'gateway', protocol_id: 'vhal', transport_mode: 'remote_grpc', local_ip: '127.0.0.1', local_port: 0 },
+        { id: 'aaos_car_service', role: 'server', protocol_id: 'grpc_vss', transport_mode: 'server_stream', local_ip: '127.0.0.1', local_port: 0 },
+      ],
+      links: [
+        { id: 'l1', source: 'can_ecu', target: 'zcu_vhal_host', protocol_id: 'can_fd_xl', bandwidth_bps: 2_000_000, base_delay_us: 40, jitter_us: 8, loss_rate: 0, profile_name: 'NativeBaseline' },
+        { id: 'l2', source: 'zcu_vhal_host', target: 'aaos_car_service', protocol_id: 'vhal', bandwidth_bps: 1_000_000_000, base_delay_us: 120, jitter_us: 20, loss_rate: 0, profile_name: 'AaosVhalCarService' },
+      ],
+      traffic: {
+        period_us: 10000,
+        message_count: 16,
+        payload_bytes: 64,
+        continuous_interval_ms: 150,
+        seed: 707,
+        clock_strategy: 'virtual',
+        enable_vsomeip_hop: false,
+      },
+      thresholds: { max_p99_us: 500000, max_loss_rate: 0.05 },
+    };
+
+    const summary = buildTopologySummary(scenario);
+    expect(summary?.nodeLabels).toEqual([
+      'can_ecu (can_fd_xl)',
+      'zcu_vhal_host (vhal)',
+      'aaos_car_service (grpc_vss)',
+    ]);
+    expect(summary?.linkSummary).toContain('160 µs');
+  });
 });
