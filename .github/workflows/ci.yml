@@ -42,7 +42,7 @@ jobs:
   windows-clang-cl:
     name: Windows clang-cl Build & L1/L2/L3 Tests
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 150
     env:
       VCPKG_DISABLE_METRICS: "1"
     steps:
@@ -106,7 +106,8 @@ jobs:
           ninja --version
 
       - name: vcpkg バイナリキャッシュを復元
-        uses: actions/cache@v6
+        id: vcpkg-restore
+        uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/vcpkg-archives
           key: vcpkg-x64-windows-clang-cl-${{ hashFiles('vcpkg.json') }}
@@ -116,6 +117,14 @@ jobs:
       - name: Configure (windows-clang-cl-release)
         shell: pwsh
         run: cmake --preset windows-clang-cl-release "-DVCPKG_INSTALL_OPTIONS=--x-buildtrees-root=D:/vb"
+
+      - name: vcpkg バイナリキャッシュを保存
+        if: always() && steps.vcpkg-restore.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/vcpkg-archives
+          key: vcpkg-x64-windows-clang-cl-${{ hashFiles('vcpkg.json') }}
 
       - name: Build (windows-clang-cl-release)
         shell: pwsh

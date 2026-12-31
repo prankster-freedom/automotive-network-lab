@@ -18,7 +18,7 @@ concurrency:
 jobs:
   canary-release:
     if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'cancelled' }}
-    timeout-minutes: 90
+    timeout-minutes: 150
     runs-on: windows-latest
     defaults:
       run:
@@ -147,13 +147,29 @@ jobs:
           ninja --version
 
       - name: vcpkg バイナリキャッシュを復元
+        id: vcpkg-restore
         if: steps.gate.outputs.should_run == 'true' && steps.v.outputs.active_canary == 'false'
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/vcpkg-archives
           key: vcpkg-x64-windows-clang-cl-${{ hashFiles('vcpkg.json') }}
           restore-keys: |
             vcpkg-x64-windows-clang-cl-
+
+      - name: Configure (windows-clang-cl-release)
+        if: steps.gate.outputs.should_run == 'true' && steps.v.outputs.active_canary == 'false'
+        shell: pwsh
+        env:
+          AUTOMOTIVE_NETWORK_LAB_VERSION_OVERRIDE: ${{ steps.v.outputs.label }}
+        run: cmake --preset windows-clang-cl-release "-DANL_BUILD_TESTS=OFF" "-DVCPKG_INSTALL_OPTIONS=--x-buildtrees-root=D:/vb"
+
+      - name: vcpkg バイナリキャッシュを保存
+        if: always() && steps.gate.outputs.should_run == 'true' && steps.v.outputs.active_canary == 'false' && steps.vcpkg-restore.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/vcpkg-archives
+          key: vcpkg-x64-windows-clang-cl-${{ hashFiles('vcpkg.json') }}
 
       - name: Build and package
         if: steps.gate.outputs.should_run == 'true' && steps.v.outputs.active_canary == 'false'
@@ -164,7 +180,6 @@ jobs:
           FILE: ${{ steps.v.outputs.file }}
         run: |
           $ErrorActionPreference = "Stop"
-          cmake --preset windows-clang-cl-release "-DANL_BUILD_TESTS=OFF" "-DVCPKG_INSTALL_OPTIONS=--x-buildtrees-root=D:/vb"
           cmake --build --preset windows-clang-cl-release --parallel
 
           Push-Location ui
