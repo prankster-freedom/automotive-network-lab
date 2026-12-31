@@ -507,6 +507,9 @@ test('E2E ワークベンチ: 実行・フォーカス維持・単位統一・�
     await page.waitForTimeout(450);
   }
   await page.getByTestId('stop-run-btn').click();
+  await expect(page.getByTestId('run-status')).toContainText('stopped');
+  await expect(page.getByTestId('scenario-select')).toBeEnabled();
+  await expect(page.getByTestId('candidate-select').locator('option')).toHaveCount(3);
 
   await page.getByTestId('baseline-select').selectOption('run-1-canfd_zcu_1722_someip');
   await page.getByTestId('candidate-select').selectOption('run-1-canfd_zcu_1722_someip');
