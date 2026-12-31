@@ -15,6 +15,8 @@ compile_commands.json
 *.pftrace
 *.pcapng
 
-# Node.js / UI（将来）
+# Node.js / UI
 node_modules/
 dist/
+test-results/
+playwright-report/
