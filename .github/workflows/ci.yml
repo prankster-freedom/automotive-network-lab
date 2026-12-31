@@ -38,7 +38,6 @@ jobs:
 
   windows-clang-cl:
     name: Windows clang-cl Build & L1/L2 Tests
-    needs: l0-static
     runs-on: windows-latest
     timeout-minutes: 30
     env:

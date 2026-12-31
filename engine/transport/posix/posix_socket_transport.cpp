@@ -122,7 +122,7 @@ class PosixSocketEndpoint final : public ITransportEndpoint {
     for (const auto& v : iovs) {
       sys_iovs.push_back(iovec{const_cast<std::byte*>(v.data), v.size});
     }
-    struct msghdr msg {};
+    msghdr msg{};
     msg.msg_name = &dst;
     msg.msg_namelen = sizeof(dst);
     msg.msg_iov = sys_iovs.data();
@@ -145,7 +145,7 @@ class PosixSocketEndpoint final : public ITransportEndpoint {
     for (const auto& v : iovs) {
       sys_iovs.push_back(iovec{const_cast<std::byte*>(v.data), v.size});
     }
-    struct msghdr msg {};
+    msghdr msg{};
     msg.msg_iov = sys_iovs.data();
     msg.msg_iovlen = sys_iovs.size();
     const ssize_t rc = sendmsg(fd_, &msg, MSG_NOSIGNAL);

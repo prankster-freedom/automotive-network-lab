@@ -38,7 +38,7 @@ uint64_t ReadProcessCpuNs() noexcept {
   };
   return (to_u64(kernel_t) + to_u64(user_t)) * 100ULL;
 #else
-  struct rusage usage {};
+  rusage usage{};
   if (getrusage(RUSAGE_SELF, &usage) != 0) {
     return 0;
   }
