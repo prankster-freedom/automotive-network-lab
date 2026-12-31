@@ -1,0 +1,13 @@
+# SOME/IP (vsomeip 3.8.0) / AVTP (Open1722 v0.9.8) 単体リファレンス設定例（FR-003）
+node_id: someip_udp_tp_demo
+protocol_id: someip
+role: loopback
+scenario_mode: normal
+transport_mode: udp_tp
+payload_bytes: 4096
+message_count: 3
+tp_segment_bytes: 1392
+local_port: 30509
+qos: best_effort
+profile_name: NativeBaseline
+output_dir: work/runs/someip_udp_tp_demo

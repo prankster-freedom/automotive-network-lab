@@ -1,0 +1,23 @@
+{
+  "v": 1,
+  "diagrams": {
+    "someip_avtp_net": {
+      "v": 1,
+      "diagram": "flowchart",
+      "nodes": {},
+      "edges": {}
+    },
+    "someip_avtp_dep": {
+      "v": 1,
+      "diagram": "flowchart",
+      "nodes": {},
+      "edges": {}
+    },
+    "someip_avtp_pkg": {
+      "v": 1,
+      "diagram": "plantuml-package",
+      "nodes": {},
+      "edges": {}
+    }
+  }
+}
