@@ -1,6 +1,6 @@
 # 作業計画書: automotive-network-lab 仕様策定・環境構築
 
-最終更新: 2027-01-01 00:55 JST  
+最終更新: 2027-01-01 03:03 JST  
 対象リポジトリ: https://github.com/prankster-freedom/automotive-network-lab  
 参照ナレッジベース: https://github.com/prankster-freedom/prankster-freedom-knowledgebase（`main` ブランチ）
 
@@ -56,6 +56,7 @@
 | PR #5 | Phase 5 Tier 2（Fast DDS・Zenoh・SOVD2UDS・XCPlite・`A-2`/`B-1`）    | `e56dffc`  | [Run #52982062649](https://github.com/prankster-freedom/automotive-network-lab/actions/runs/52982062649)（25m / 初回キャッシュ生成） |
 | PR #6 | Phase 6 Tier 3（SecOC/PQC・HTTP/3 QUIC・VSS/uProtocol/MQTT5・`B-2`/`C-1`/`C-2`） | `d15d8db` | [Run #52988179211](https://github.com/prankster-freedom/automotive-network-lab/actions/runs/52988179211)（30m57s / Tier 3 キャッシュ生成） |
 | PR #7 | L0 リポジトリ監査・CI 重複起動抑止・UI トポロジ表示・L4 サンプル出力 | `3013789`  | [Run #52993611632](https://github.com/prankster-freedom/automotive-network-lab/actions/runs/52993611632)（5m45s / キャッシュヒット） |
+| PR #8 | 初版 `v0.1.0` リリース（`README.md` 版・リリースノート確定）         | `e4fc349`  | [Run #53012458093](https://github.com/prankster-freedom/automotive-network-lab/actions/runs/53012458093)（5m37s） / [Release v0.1.0](https://github.com/prankster-freedom/automotive-network-lab/releases/tag/v0.1.0) |
 
 ## 6. 実証済み技術知見（Phase 4〜6 集約）
 
