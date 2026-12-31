@@ -6,20 +6,35 @@ PC 1 台完結で車載ネットワークプロトコルの単体リファレン
 
 ## 対象範囲（現状）
 
-- **完了（Phase 0〜3・Step 4-1〜4-2）**: 調査統合・仕様書（SRS/ADS）・ビルド骨格・コア基盤 4 モジュール（L1 8 本・L2 5 本）・Windows `clang-cl` CI
-- **実装中（Phase 4 / Step 4-3）**: `engine/gateway`・Tier 1 プロトコル（`can_uds_doip`・`someip_avtp`）・単体実行 CLI `anl_proto_runner`・4 種図解＋Lucivo サイドカー JSON（L1 11 本・L2 9 本）
-- **次工程（Step 4-4）**: 最小 E2E ワークベンチ・REST/WS 制御サーバー・TypeScript UI MVP・L3 検証
+- **完了（Phase 0〜4: Tier 1 MVP）**:
+  - 調査統合・仕様書（SRS / ADS / DTP）・ビルド骨格・コア基盤 4 モジュール・Windows `clang-cl` CI
+  - `engine/gateway`・Tier 1 プロトコル（`can_uds_doip`・`someip_avtp`）・単体実行 CLI `anl_proto_runner`・4 種図解＋Lucivo サイドカー JSON
+  - `engine/control`（REST/WS 制御サーバー・宣言的 E2E シナリオ読込・構成差分比較・ヘッドレス CLI `anl_engine`）・最小 E2E 2 シナリオ（`CAN FD → ZCU → 1722/SOME/IP`、`DoIP → UDS/DoCAN`）
+  - `ui/`（Node.js 26 LTS + TypeScript + Vite 制御・可視化ワークベンチ MVP）・L0〜L3 自動テスト（C++ L1 13 本・L2 10 本・L3 1 本、UI Vitest 8 本・Playwright L3）
+- **次工程（Phase 5: Tier 2）**: Fast DDS・Eclipse Zenoh・SOVD/SOVD2UDS・XCPlite・標準シナリオ `A-2`/`B-1` 拡張
 
 ## ビルド・テスト手順（Windows 10/11 x64 初版）
 
-前提: Visual Studio Build Tools（MSVC x64）、LLVM `clang-cl`、CMake 3.30+、Ninja、`vcpkg`（環境変数 `VCPKG_ROOT` 設定済）。
+前提: Visual Studio Build Tools（MSVC x64）、LLVM `clang-cl`、CMake 3.30+、Ninja、`vcpkg`（環境変数 `VCPKG_ROOT` 設定済）、`Node.js 26 LTS`。
 
 ```powershell
-# Developer PowerShell for VS（または vcvars64.bat 適用後）
+# C++ エンジン（Developer PowerShell for VS または vcvars64.bat 適用後）
 cmake --preset windows-clang-cl-release
 cmake --build --preset windows-clang-cl-release --parallel
 ctest --preset windows-clang-cl-release -L L1 --output-on-failure
 ctest --preset windows-clang-cl-release -L L2 --output-on-failure
+ctest --preset windows-clang-cl-release -L L3 --output-on-failure
+
+# ヘッドレス E2E 実行 / 制御サーバー起動
+.\build\windows-clang-cl-release\bin\anl_engine.exe run --scenario scenarios/topologies/canfd_zcu_1722_someip.json --out-dir work/runs/demo
+.\build\windows-clang-cl-release\bin\anl_engine.exe serve --port 8080 --ws-port 8081
+
+# TypeScript UI（別ターミナル）
+npm --prefix ui ci
+npm --prefix ui run build
+npm --prefix ui test
+npm --prefix ui run test:e2e
+npm --prefix ui run dev
 ```
 
 ## ビルド・テスト手順（Linux 開発・事前検証用）
@@ -31,12 +46,14 @@ cmake --preset linux-clang-release
 cmake --build --preset linux-clang-release --parallel
 ctest --preset linux-clang-release -L L1 --output-on-failure
 ctest --preset linux-clang-release -L L2 --output-on-failure
+ctest --preset linux-clang-release -L L3 --output-on-failure
 ```
 
 ## 主なドキュメント
 
 - 要求仕様書: [`doc/SRS.md`](doc/SRS.md)
 - アーキテクチャ設計仕様書: [`doc/ADS.md`](doc/ADS.md)
+- UI デザイン仕様書（DTP）: [`doc/DTP/README.md`](doc/DTP/README.md)
 - テスト仕様書目次: [`doc/5.test_spec/README.md`](doc/5.test_spec/README.md)
 - Tier 1 単体リファレンス: [`protocols/can_uds_doip/README.md`](protocols/can_uds_doip/README.md) / [`protocols/someip_avtp/README.md`](protocols/someip_avtp/README.md)
 - リポジトリ固有規約: [`AGENTS.repo.md`](AGENTS.repo.md)
@@ -46,6 +63,7 @@ ctest --preset linux-clang-release -L L2 --output-on-failure
 
 ### 未リリース（0.1.0 開発中）
 
-- build: CMake 3.30+ / Ninja / vcpkg（`hdr-histogram`・`glaze`・`gtest`・Boost・`Perfetto C SDK v60.0`・`iso14229 0.11.0`・`Open1722 v0.9.8`・`vsomeip 3.8.0`）ビルド骨格と Windows `clang-cl` CI を追加
-- feat(engine): コア基盤 4 モジュール、`engine/gateway`、Tier 1 プロトコル 2 単位（`can_uds_doip`・`someip_avtp`）、単体実行 CLI `anl_proto_runner`、L1 11 本 / L2 9 本のテストを実装
-- doc: 要求仕様書・設計書・テスト仕様書・リポジトリ固有規約・Tier 1 プロトコル 4 種図解リファレンスを追加
+- build: CMake 3.30+ / Ninja / vcpkg（`hdr-histogram`・`glaze`・`gtest`・Boost・`ixwebsocket 13.0.0`・`cpp-httplib 0.73.0`・`Perfetto C SDK v60.0`・`iso14229 0.11.0`・`Open1722 v0.9.8`・`vsomeip 3.8.0`）ビルド骨格と Windows `clang-cl` + Node 26 UI CI を追加
+- feat(engine): コア基盤 4 モジュール、`engine/gateway`、Tier 1 プロトコル 2 単位（`can_uds_doip`・`someip_avtp`）、`engine/control`（REST/WS 制御サーバー・宣言的 E2E シナリオ・差分比較・`anl_engine` CLI）、L1 13 本 / L2 10 本 / L3 1 本のテストを実装
+- feat(ui): Node.js 26 LTS + TypeScript + Vite による Bento Grid ワークベンチ UI（実行制御・動的障害注入・リアルタイム 6 境界グラフ・差分比較・アーティファクト導線・Light/Dark 切替）と Vitest / Playwright テストを実装
+- doc: 要求仕様書・設計書・DTP デザイン仕様書（ラフ・素材台帳含む）・テスト仕様書・リポジトリ固有規約・Tier 1 プロトコル 4 種図解リファレンスを追加

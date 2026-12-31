@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 24" width="120" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+  <!-- play (0..24) -->
+  <polygon points="7,5 19,12 7,19" fill="currentColor" stroke="none"/>
+  <!-- stop (24..48) -->
+  <rect x="30" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/>
+  <!-- theme sun/moon (48..72) -->
+  <circle cx="60" cy="12" r="4"/>
+  <path d="M60 4v2M60 18v2M52 12h2M66 12h2"/>
+  <!-- download (72..96) -->
+  <path d="M84 5v10M80 11l4 4 4-4M78 19h12"/>
+  <!-- compare (96..120) -->
+  <path d="M102 8h12M110 5l4 3-4 3M114 16h-12M106 13l-4 3 4 3"/>
+</svg>
