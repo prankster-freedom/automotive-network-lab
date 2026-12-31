@@ -101,4 +101,58 @@ TEST(HeadlessE2ETest, DoipToUdsDocanEndToEnd) {
   std::filesystem::remove_all(out_dir, ec);
 }
 
+TEST(HeadlessE2ETest, A2ControlLoopXcpDaqAndCanContention) {
+  const auto out_dir = std::filesystem::temp_directory_path() / "anl_e2e_a2_xcp_can";
+  std::error_code ec;
+  std::filesystem::remove_all(out_dir, ec);
+
+  anl::control::ScenarioDefinition scen;
+  std::string err;
+  ASSERT_TRUE(anl::control::LoadScenarioFile(
+      SourcePath("scenarios/topologies/a2_ctrl_xcp_can_contention.json"), scen, &err))
+      << err;
+
+  const auto res = anl::control::E2EScenarioRunner::RunBatch(scen, out_dir.string(), "e2e-a2-xcp");
+  EXPECT_EQ(res.status, "completed") << res.failure_reason;
+  EXPECT_TRUE(res.passed_thresholds) << res.failure_reason;
+  EXPECT_GE(res.snapshot.sample_count, 32U);
+  for (const auto& a : res.artifacts) {
+    EXPECT_TRUE(a.exists) << a.name;
+    EXPECT_GT(a.size_bytes, 0U) << a.name;
+  }
+  std::filesystem::remove_all(out_dir, ec);
+}
+
+TEST(HeadlessE2ETest, B1AdasisFastDdsVsZenohComparison) {
+  const auto out_root = std::filesystem::temp_directory_path() / "anl_e2e_b1_dds_zenoh";
+  std::error_code ec;
+  std::filesystem::remove_all(out_root, ec);
+
+  anl::control::ScenarioDefinition dds_scen;
+  std::string err;
+  ASSERT_TRUE(anl::control::LoadScenarioFile(
+      SourcePath("scenarios/topologies/b1_adasis_someip_dds_zenoh.json"), dds_scen, &err))
+      << err;
+  dds_scen.traffic.message_count = 12;
+
+  const auto dds_res = anl::control::E2EScenarioRunner::RunBatch(
+      dds_scen, (out_root / "fastdds").string(), "e2e-b1-fastdds");
+  EXPECT_EQ(dds_res.status, "completed") << dds_res.failure_reason;
+  EXPECT_GE(dds_res.snapshot.sample_count, 12U);
+
+  auto zenoh_scen = dds_scen;
+  zenoh_scen.nodes.front().protocol_id = "zenoh";
+  const auto zenoh_res = anl::control::E2EScenarioRunner::RunBatch(
+      zenoh_scen, (out_root / "zenoh").string(), "e2e-b1-zenoh");
+  EXPECT_EQ(zenoh_res.status, "completed") << zenoh_res.failure_reason;
+  EXPECT_GE(zenoh_res.snapshot.sample_count, 12U);
+
+  const auto diff = anl::control::ComputeMetricsDiff(dds_res.snapshot, zenoh_res.snapshot);
+  EXPECT_EQ(diff.baseline_run_id, "e2e-b1-fastdds");
+  EXPECT_EQ(diff.candidate_run_id, "e2e-b1-zenoh");
+  EXPECT_FALSE(anl::control::SerializeMetricsDiffJson(diff).empty());
+
+  std::filesystem::remove_all(out_root, ec);
+}
+
 }  // namespace

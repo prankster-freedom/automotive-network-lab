@@ -42,6 +42,7 @@ find_package(glaze CONFIG REQUIRED)
 find_package(Boost CONFIG REQUIRED COMPONENTS filesystem)
 find_package(httplib CONFIG REQUIRED)
 find_package(ixwebsocket CONFIG REQUIRED)
+find_package(fastdds CONFIG REQUIRED)
 
 set(ANL_HDR_HISTOGRAM_TARGET
   $<IF:$<TARGET_EXISTS:hdr_histogram::hdr_histogram>,hdr_histogram::hdr_histogram,hdr_histogram::hdr_histogram_static>
@@ -249,6 +250,52 @@ else()
   )
 endif()
 
+# ---- 外部 OSS（Tier 2: Eclipse Zenoh 1.10.2 / Vector XCPlite V2.5.0） ----
+if(WIN32)
+  FetchContent_Declare(
+    zenoh_c_bin
+    URL "https://github.com/eclipse-zenoh/zenoh-c/releases/download/1.10.2/zenoh-c-1.10.2-x86_64-pc-windows-msvc-standalone.zip"
+    URL_HASH SHA256=2ae07b3e42902dbc5381e03e0bc7bbe245af68f50ebf6df702592cd41d634bec
+  )
+else()
+  FetchContent_Declare(
+    zenoh_c_bin
+    URL "https://github.com/eclipse-zenoh/zenoh-c/releases/download/1.10.2/zenoh-c-1.10.2-x86_64-unknown-linux-gnu-standalone.zip"
+  )
+endif()
+FetchContent_MakeAvailable(zenoh_c_bin)
+
+FetchContent_Declare(
+  zenoh_cpp
+  GIT_REPOSITORY "https://github.com/eclipse-zenoh/zenoh-cpp.git"
+  GIT_TAG "1.10.2"
+  GIT_SHALLOW TRUE
+  GIT_SUBMODULES ""
+  SOURCE_SUBDIR _skip_upstream_cmake_
+)
+FetchContent_MakeAvailable(zenoh_cpp)
+include("${zenoh_c_bin_SOURCE_DIR}/lib/cmake/zenohc/zenohcConfig.cmake")
+
+set(XCPLITE_CONFIGURATION "default")
+set(XCPLITE_BUILD_EXAMPLES OFF)
+set(XCPLITE_BUILD_TESTS OFF)
+set(XCPLITE_BUILD_TOOLS OFF)
+set(XCPLITE_INSTALL OFF)
+FetchContent_Declare(
+  xcplite
+  GIT_REPOSITORY "https://github.com/vectorgrp/XCPlite.git"
+  GIT_TAG "V2.5.0"
+  GIT_SHALLOW TRUE
+)
+FetchContent_MakeAvailable(xcplite)
+if(TARGET xcplite)
+  if(MSVC)
+    target_compile_options(xcplite PRIVATE /w)
+  else()
+    target_compile_options(xcplite PRIVATE -w)
+  endif()
+endif()
+
 # ---- engine/core ----
 add_library(anl_core STATIC
   engine/core/arena_buffer.cpp
@@ -369,6 +416,35 @@ target_link_libraries(anl_proto_runner
 )
 anl_configure_target(anl_proto_runner)
 
+# ---- engine/adapters/soa_diag_xcp (Tier 2: Fast-DDS / Zenoh / SOVD2UDS / XCPlite) ----
+add_library(anl_adapter_soa_diag_xcp STATIC
+  engine/adapters/soa_diag_xcp/sovd_uds_bridge.cpp
+  engine/adapters/soa_diag_xcp/fastdds_adapter.cpp
+  engine/adapters/soa_diag_xcp/zenoh_adapter.cpp
+  engine/adapters/soa_diag_xcp/xcplite_adapter.cpp
+  engine/adapters/soa_diag_xcp/register_tier2_adapters.cpp
+)
+target_compile_features(anl_adapter_soa_diag_xcp PUBLIC cxx_std_20)
+target_include_directories(anl_adapter_soa_diag_xcp PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/engine")
+target_include_directories(anl_adapter_soa_diag_xcp SYSTEM PRIVATE "${zenoh_cpp_SOURCE_DIR}/include")
+target_compile_definitions(anl_adapter_soa_diag_xcp PRIVATE ZENOHCXX_ZENOHC)
+target_link_libraries(anl_adapter_soa_diag_xcp
+  PUBLIC
+    anl_gateway
+    anl_adapter_can_uds_doip
+  PRIVATE
+    fastdds
+    zenohc::static
+    xcplite::xcplite
+    httplib::httplib
+    glaze::glaze
+    Threads::Threads
+)
+if(WIN32)
+  target_link_libraries(anl_adapter_soa_diag_xcp PRIVATE ws2_32)
+endif()
+anl_configure_target(anl_adapter_soa_diag_xcp)
+
 # ---- engine/control (REST/WS 制御サーバー・シナリオ読込・差分比較・E2E ランナー) ----
 add_library(anl_control STATIC
   engine/control/scenario_loader.cpp
@@ -384,6 +460,7 @@ target_link_libraries(anl_control
     anl_profiling
     anl_adapter_can_uds_doip
     anl_adapter_someip_avtp
+    anl_adapter_soa_diag_xcp
   PRIVATE
     glaze::glaze
     httplib::httplib
@@ -433,6 +510,7 @@ if(ANL_BUILD_TESTS)
       ANL_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
   )
   anl_add_test(diff_calc_test       L1 tests/unit/diff_calc_test.cpp       anl_control)
+  anl_add_test(sovd_mapping_test    L1 tests/unit/sovd_mapping_test.cpp    anl_adapter_soa_diag_xcp)
 
   # L2 結合・契約テスト（doc/ADS.md 7 章 ARC-MAP-001 準拠）
   anl_add_test(clock_diag_test        L2 tests/integration/clock_diag_test.cpp        anl_core)
@@ -466,6 +544,10 @@ if(ANL_BUILD_TESTS)
     PRIVATE
       ANL_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
   )
+  anl_add_test(dds_zenoh_contract_test L2 tests/integration/dds_zenoh_contract_test.cpp
+    anl_adapter_soa_diag_xcp httplib::httplib)
+  anl_add_test(xcp_daq_test            L2 tests/integration/xcp_daq_test.cpp
+    anl_adapter_soa_diag_xcp)
 
   # L3 ヘッドレス E2E テスト（doc/ADS.md 7 章 ARC-MAP-001 準拠）
   anl_add_test(headless_scenarios_test L3 tests/e2e/headless_scenarios_test.cpp anl_control)

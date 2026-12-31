@@ -13,7 +13,8 @@ namespace anl::control {
 namespace {
 
 bool IsValidTopologyKind(std::string_view kind) noexcept {
-  return kind == "canfd_zcu_1722_someip" || kind == "doip_uds_docan";
+  return kind == "canfd_zcu_1722_someip" || kind == "doip_uds_docan" ||
+         kind == "a2_ctrl_xcp_can_contention" || kind == "b1_adasis_someip_dds_zenoh";
 }
 
 bool IsValidNodeRole(std::string_view role) noexcept {

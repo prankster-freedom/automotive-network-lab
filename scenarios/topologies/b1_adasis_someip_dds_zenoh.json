@@ -1,0 +1,71 @@
+{
+  "scenario_id": "b1_adasis_someip_dds_zenoh",
+  "title": "B-1 標準ベンチマーク: ADASIS v3 道路線形＋ego 座標配信（SOME/IP vs Fast DDS vs Zenoh）",
+  "description": "ADASIS v3 Horizon Provider 相当の道路線形・ego 座標メッセージ（1 KB 級）を Fast DDS 3.6.3 / Eclipse Zenoh 1.10.2 / vsomeip 3.8.0 で同一トラフィック・同一シード比較評価する標準ベンチマーク。",
+  "use_case": "B-1",
+  "topology_kind": "b1_adasis_someip_dds_zenoh",
+  "profile_name": "NativeBaseline",
+  "nodes": [
+    {
+      "id": "adasis_provider",
+      "role": "client",
+      "protocol_id": "fastdds",
+      "transport_mode": "dds_reliable",
+      "local_ip": "127.0.0.1",
+      "local_port": 0
+    },
+    {
+      "id": "zenoh_router_peer",
+      "role": "gateway",
+      "protocol_id": "zenoh",
+      "transport_mode": "zenoh_peer",
+      "local_ip": "127.0.0.1",
+      "local_port": 0
+    },
+    {
+      "id": "cockpit_adas_hpc",
+      "role": "server",
+      "protocol_id": "someip",
+      "transport_mode": "udp_tp",
+      "local_ip": "127.0.0.1",
+      "local_port": 0
+    }
+  ],
+  "links": [
+    {
+      "id": "link_dds_horizon",
+      "source": "adasis_provider",
+      "target": "cockpit_adas_hpc",
+      "protocol_id": "fastdds",
+      "bandwidth_bps": 1000000000,
+      "base_delay_us": 60.0,
+      "jitter_us": 10.0,
+      "loss_rate": 0.0,
+      "profile_name": "NativeBaseline"
+    },
+    {
+      "id": "link_zenoh_horizon",
+      "source": "adasis_provider",
+      "target": "zenoh_router_peer",
+      "protocol_id": "zenoh",
+      "bandwidth_bps": 1000000000,
+      "base_delay_us": 45.0,
+      "jitter_us": 8.0,
+      "loss_rate": 0.0,
+      "profile_name": "NativeBaseline"
+    }
+  ],
+  "traffic": {
+    "period_us": 10000,
+    "message_count": 24,
+    "payload_bytes": 1024,
+    "continuous_interval_ms": 180,
+    "seed": 303,
+    "clock_strategy": "virtual",
+    "enable_vsomeip_hop": false
+  },
+  "thresholds": {
+    "max_p99_us": 300000.0,
+    "max_loss_rate": 0.05
+  }
+}
