@@ -10,10 +10,14 @@ namespace anl::transport {
 struct FaultInjectionConfig {
   bool enabled = false;
   uint64_t seed = 42;
-  double loss_probability = 0.0;  // 0.0〜1.0
-  uint64_t fixed_delay_ns = 0;    // 固定片道遅延
-  uint64_t max_jitter_ns = 0;     // 非負一様ジッタ上限（0 以上 max_jitter_ns 以下）
-  uint64_t bandwidth_limit_bps = 0;  // 0 で無制限（トークンバケット）
+  // 0.0〜1.0
+  double loss_probability = 0.0;
+  // 固定片道遅延
+  uint64_t fixed_delay_ns = 0;
+  // 非負一様ジッタ上限（0 以上 max_jitter_ns 以下）
+  uint64_t max_jitter_ns = 0;
+  // 0 で無制限（トークンバケット）
+  uint64_t bandwidth_limit_bps = 0;
   std::size_t burst_capacity_bytes = 65536;
 };
 

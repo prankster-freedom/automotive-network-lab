@@ -70,7 +70,7 @@ void WaitCoarseWindows(HANDLE timer_handle, uint64_t sleep_ns) noexcept {
 }
 #else
 void WaitCoarsePosix(uint64_t sleep_ns) noexcept {
-  struct timespec req {};
+  timespec req{};
   req.tv_sec = static_cast<time_t>(sleep_ns / 1'000'000'000ULL);
   req.tv_nsec = static_cast<long>(sleep_ns % 1'000'000'000ULL);
   clock_nanosleep(CLOCK_MONOTONIC, 0, &req, nullptr);
@@ -173,7 +173,7 @@ ClockDiagnostics RunClockSelfDiagnostics(bool apply_os_timer_tuning) {
   diag.note = "QPC + WaitableTimerExW + spin hybrid";
 #else
   diag.platform_name = "POSIX";
-  struct timespec res {};
+  timespec res{};
   if (clock_getres(CLOCK_MONOTONIC, &res) == 0) {
     const uint64_t tick_ns =
         static_cast<uint64_t>(res.tv_sec) * 1'000'000'000ULL + static_cast<uint64_t>(res.tv_nsec);
