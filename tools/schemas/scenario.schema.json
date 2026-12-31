@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://automotive-network-lab.local/schemas/scenario.schema.json",
+  "title": "ANL E2E Scenario Definition",
+  "type": "object",
+  "required": [
+    "scenario_id",
+    "title",
+    "topology_kind",
+    "profile_name",
+    "nodes",
+    "links",
+    "traffic"
+  ],
+  "properties": {
+    "scenario_id": { "type": "string", "minLength": 1 },
+    "title": { "type": "string", "minLength": 1 },
+    "description": { "type": "string" },
+    "use_case": { "type": "string" },
+    "topology_kind": {
+      "type": "string",
+      "enum": ["canfd_zcu_1722_someip", "doip_uds_docan"]
+    },
+    "profile_name": {
+      "type": "string",
+      "enum": [
+        "NativeBaseline",
+        "Qnx8IoSockRt",
+        "Qnx8AlloyKoreIntegrated",
+        "AaosVhalCarService",
+        "AaosSdvSomeIpVsock",
+        "HypervisorVirtioNet",
+        "HypervisorVirtioCan"
+      ]
+    },
+    "nodes": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "required": ["id", "role", "protocol_id"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "role": { "type": "string", "enum": ["client", "server", "gateway", "loopback"] },
+          "protocol_id": { "type": "string", "minLength": 1 },
+          "transport_mode": { "type": "string" },
+          "local_ip": { "type": "string" },
+          "local_port": { "type": "integer", "minimum": 0, "maximum": 65535 }
+        }
+      }
+    },
+    "links": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "source", "target", "protocol_id"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "source": { "type": "string", "minLength": 1 },
+          "target": { "type": "string", "minLength": 1 },
+          "protocol_id": { "type": "string", "minLength": 1 },
+          "bandwidth_bps": { "type": "integer", "minimum": 1 },
+          "base_delay_us": { "type": "number", "minimum": 0 },
+          "jitter_us": { "type": "number", "minimum": 0 },
+          "loss_rate": { "type": "number", "minimum": 0, "maximum": 1 },
+          "profile_name": { "type": "string" }
+        }
+      }
+    },
+    "traffic": {
+      "type": "object",
+      "required": ["period_us", "message_count", "payload_bytes", "seed"],
+      "properties": {
+        "period_us": { "type": "integer", "minimum": 1 },
+        "message_count": { "type": "integer", "minimum": 1 },
+        "payload_bytes": { "type": "integer", "minimum": 1 },
+        "continuous_interval_ms": { "type": "integer", "minimum": 50 },
+        "seed": { "type": "integer", "minimum": 0 },
+        "clock_strategy": { "type": "string", "enum": ["virtual", "realtime"] },
+        "enable_vsomeip_hop": { "type": "boolean" }
+      }
+    },
+    "thresholds": {
+      "type": "object",
+      "properties": {
+        "max_p99_us": { "type": "number", "minimum": 0 },
+        "max_loss_rate": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    }
+  }
+}

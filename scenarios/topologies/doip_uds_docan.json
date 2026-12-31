@@ -1,0 +1,71 @@
+{
+  "scenario_id": "doip_uds_docan",
+  "title": "C-1 最小 E2E: DoIP → ZCU → UDS / DoCAN (ISO-TP)",
+  "description": "外部診断テスターから DoIP (UDP 発見 + TCP ルーティング有効化 + 診断要求) を送信し、ZCU Gateway と Platform Profile を経由して仮想 CAN バス上の DoCAN (ISO-TP) / UDS ECU 応答を取得する最小 E2E トポロジ。",
+  "use_case": "C-1",
+  "topology_kind": "doip_uds_docan",
+  "profile_name": "NativeBaseline",
+  "nodes": [
+    {
+      "id": "diag_tester",
+      "role": "client",
+      "protocol_id": "can_uds_doip",
+      "transport_mode": "doip_tcp",
+      "local_ip": "127.0.0.10",
+      "local_port": 0
+    },
+    {
+      "id": "zcu_diag_gw",
+      "role": "gateway",
+      "protocol_id": "can_uds_doip",
+      "transport_mode": "docan_isotp",
+      "local_ip": "127.0.0.20",
+      "local_port": 0
+    },
+    {
+      "id": "target_ecu",
+      "role": "server",
+      "protocol_id": "can_fd_xl",
+      "transport_mode": "can_classic",
+      "local_ip": "127.0.0.20",
+      "local_port": 0
+    }
+  ],
+  "links": [
+    {
+      "id": "link_doip_gw",
+      "source": "diag_tester",
+      "target": "zcu_diag_gw",
+      "protocol_id": "can_uds_doip",
+      "bandwidth_bps": 100000000,
+      "base_delay_us": 120.0,
+      "jitter_us": 20.0,
+      "loss_rate": 0.0,
+      "profile_name": "NativeBaseline"
+    },
+    {
+      "id": "link_gw_docan",
+      "source": "zcu_diag_gw",
+      "target": "target_ecu",
+      "protocol_id": "can_fd_xl",
+      "bandwidth_bps": 500000,
+      "base_delay_us": 100.0,
+      "jitter_us": 15.0,
+      "loss_rate": 0.0,
+      "profile_name": "NativeBaseline"
+    }
+  ],
+  "traffic": {
+    "period_us": 5000,
+    "message_count": 12,
+    "payload_bytes": 32,
+    "continuous_interval_ms": 200,
+    "seed": 101,
+    "clock_strategy": "virtual",
+    "enable_vsomeip_hop": false
+  },
+  "thresholds": {
+    "max_p99_us": 500000.0,
+    "max_loss_rate": 0.05
+  }
+}

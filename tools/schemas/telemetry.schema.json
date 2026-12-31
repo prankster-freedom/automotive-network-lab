@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://automotive-network-lab.local/schemas/telemetry.schema.json",
+  "title": "ANL WebSocket Telemetry Message",
+  "type": "object",
+  "required": ["type", "run_id", "status", "timestamp_ms", "snapshot", "impairment"],
+  "properties": {
+    "type": { "const": "telemetry" },
+    "run_id": { "type": "string", "minLength": 1 },
+    "status": { "type": "string", "enum": ["running", "completed", "stopped", "error"] },
+    "timestamp_ms": { "type": "integer", "minimum": 0 },
+    "snapshot": {
+      "type": "object",
+      "required": [
+        "run_id",
+        "scenario_id",
+        "profile_name",
+        "sample_count",
+        "dropped_count",
+        "messages_per_sec",
+        "effective_payload_mbps",
+        "header_overhead_ratio",
+        "loss_rate",
+        "cpu_percent",
+        "working_set_bytes",
+        "total_latency",
+        "segment_latency"
+      ]
+    },
+    "impairment": {
+      "type": "object",
+      "required": ["extra_delay_us", "jitter_us", "loss_rate", "stage_enabled"],
+      "properties": {
+        "extra_delay_us": { "type": "number", "minimum": 0 },
+        "jitter_us": { "type": "number", "minimum": 0 },
+        "loss_rate": { "type": "number", "minimum": 0, "maximum": 1 },
+        "stage_enabled": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": { "type": "boolean" }
+        }
+      }
+    }
+  }
+}
