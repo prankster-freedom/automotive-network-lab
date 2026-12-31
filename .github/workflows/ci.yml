@@ -54,24 +54,50 @@ jobs:
       - name: ツールチェーンと vcpkg baseline を準備
         shell: pwsh
         run: |
-          if (-not (Get-Command clang-cl -ErrorAction SilentlyContinue)) {
-            if (Test-Path "C:\Program Files\LLVM\bin\clang-cl.exe") {
-              "C:\Program Files\LLVM\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-              $env:PATH = "C:\Program Files\LLVM\bin;$env:PATH"
-            } else {
-              throw "clang-cl が見つかりません"
+          $vsLlvm = "C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\Llvm\x64\bin"
+          if (Test-Path "$vsLlvm\clang-cl.exe") {
+            $env:PATH = "$vsLlvm;$env:PATH"
+          }
+          $needLlvm = $true
+          if (Get-Command clang-cl -ErrorAction SilentlyContinue) {
+            $verText = (clang-cl --version | Select-Object -First 1)
+            Write-Host "検出された clang-cl: $verText"
+            if ($verText -match 'clang version (\d+)\.') {
+              if ([int]$Matches[1] -ge 22) {
+                $needLlvm = $false
+                (Split-Path (Get-Command clang-cl).Source) | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+              }
             }
           }
-          $vcpkgRoot = if ($env:VCPKG_ROOT) { $env:VCPKG_ROOT } else { $env:VCPKG_INSTALLATION_ROOT }
+          if ($needLlvm) {
+            Write-Host "MSVC 14.52 向けに LLVM 23.1.7 (x64) を取得します"
+            $llvmDir = "${{ runner.temp }}\llvm-23.1.7"
+            $archive = "${{ runner.temp }}\clang+llvm-23.1.7-x86_64-pc-windows-msvc.tar.xz"
+            New-Item -ItemType Directory -Force -Path $llvmDir | Out-Null
+            Invoke-WebRequest -Uri "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.7/clang+llvm-23.1.7-x86_64-pc-windows-msvc.tar.xz" -OutFile $archive
+            7z x -y $archive "-o${{ runner.temp }}" | Out-Null
+            $tarFile = "${{ runner.temp }}\clang+llvm-23.1.7-x86_64-pc-windows-msvc.tar"
+            7z x -y $tarFile "-o$llvmDir" | Out-Null
+            $llvmBin = "$llvmDir\clang+llvm-23.1.7-x86_64-pc-windows-msvc\bin"
+            $env:PATH = "$llvmBin;$env:PATH"
+            $llvmBin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          }
+          $vcpkgRoot = if ($env:VCPKG_INSTALLATION_ROOT -and (Test-Path $env:VCPKG_INSTALLATION_ROOT)) {
+            $env:VCPKG_INSTALLATION_ROOT
+          } else {
+            $env:VCPKG_ROOT
+          }
           if (-not $vcpkgRoot -or -not (Test-Path $vcpkgRoot)) {
-            throw "VCPKG_ROOT / VCPKG_INSTALLATION_ROOT が見つかりません"
+            throw "VCPKG_INSTALLATION_ROOT / VCPKG_ROOT が見つかりません"
           }
           $archiveDir = "${{ runner.temp }}\vcpkg-archives"
           New-Item -ItemType Directory -Force -Path $archiveDir | Out-Null
           "VCPKG_ROOT=$vcpkgRoot" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           "VCPKG_BINARY_SOURCES=clear;files,$archiveDir,readwrite" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          $baseline = (Get-Content -Raw vcpkg.json | ConvertFrom-Json).'builtin-baseline'
-          git -C "$vcpkgRoot" fetch --filter=blob:none origin "$baseline"
+          if (Test-Path "$vcpkgRoot\.git") {
+            $baseline = (Get-Content -Raw vcpkg.json | ConvertFrom-Json).'builtin-baseline'
+            git -C "$vcpkgRoot" fetch --filter=blob:none origin "$baseline"
+          }
           clang-cl --version
           cmake --version
           ninja --version
