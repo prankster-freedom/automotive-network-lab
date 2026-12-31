@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, feature/**]
+    branches: [main]
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   l0-static:
-    name: L0 Static (skill-lint / clang-format)
+    name: L0 Static (skill-lint / audit / clang-format)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -21,6 +21,9 @@ jobs:
 
       - name: skill-lint 実行
         run: node agents-support-tools/skill-lint/skill-lint.cjs
+
+      - name: リポジトリ整合・Lucivo・シナリオ・ライセンス・リンク監査
+        run: node tools/audit_repo.cjs
 
       - name: clang-format 導入
         run: |
