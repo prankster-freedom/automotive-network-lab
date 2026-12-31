@@ -12,7 +12,8 @@ PC 1 台完結で車載ネットワークプロトコルの単体リファレン
   - `engine/control`（REST/WS 制御サーバー・宣言的 E2E シナリオ読込・構成差分比較・ヘッドレス CLI `anl_engine`）・最小 E2E 2 シナリオ（`CAN FD → ZCU → 1722/SOME/IP`、`DoIP → UDS/DoCAN`）
   - `ui/`（Node.js 26 LTS + TypeScript + Vite 制御・可視化ワークベンチ MVP）・L0〜L3 自動テスト（C++ L1 13 本・L2 10 本・L3 1 本、UI Vitest 8 本・Playwright L3）
 - **完了（Phase 5: Tier 2 拡張）**: `engine/adapters/soa_diag_xcp`（`Fast DDS 3.6.3`・`Eclipse Zenoh 1.10.2`・`ASAM SOVD/SOVD2UDS`・`Vector XCPlite V2.5.0`）・4 種図解リファレンス（`protocols/dds_zenoh/`, `protocols/sovd_xcp/`）・標準ベンチマーク `A-2`/`B-1`
-- **完了（Phase 6: Tier 3 拡張）**: `engine/adapters/sec_v2c`（`OpenSSL 3.5.10` SecOC/CANsec/PQC `X25519MLKEM768`・`ML-DSA-44`、`ngtcp2 1.27.1` + `nghttp3 1.20.0` HTTP/3 QUIC、COVESA VSS + uProtocol + `paho-mqttpp3 1.7.0` MQTT 5.0、LIN/10BASE-T1S PLCA/TSN 論理スロットモデル）・4 種図解リファレンス（`protocols/secoc_pqc/`, `protocols/vss_mqtt_uprotocol/`）・標準ベンチマーク `B-2`/`C-1`/`C-2`（全 6 種標準シナリオ完備、C++ L1 16 本・L2 14 本・L3 1 スイート 7 本）
+- **完了（Phase 6: Tier 3 拡張）**: `engine/adapters/sec_v2c`（`OpenSSL 3.5.10` SecOC/CANsec/PQC `X25519MLKEM768`・`ML-DSA-44`、`ngtcp2 1.27.1` + `nghttp3 1.20.0` HTTP/3 QUIC、COVESA VSS + uProtocol + `paho-mqttpp3 1.7.0` MQTT 5.0、LIN/10BASE-T1S PLCA/TSN 論理スロットモデル）・4 種図解リファレンス（`protocols/secoc_pqc/`, `protocols/vss_mqtt_uprotocol/`）・標準ベンチマーク `B-2`/`C-1`/`C-2`（全 6 種標準シナリオ完備）
+- **完了（gRPC / AAOS vHAL 拡張・UI 改善・Canary 運用）**: `engine/adapters/grpc_vhal`（`gRPC 1.86.1` + `Protobuf 7.37.1` による COVESA VSS Databroker `grpc_vss` および AAOS Remote Vehicle HAL / IN-PROC AIDL 模擬 `vhal`）・4 種図解リファレンス（`protocols/grpc_vss/`, `protocols/vhal/`）・拡張シナリオ `b2_canfd_vhal_grpc_aaos` / `c2_vss_grpc_mqtt_v2c`（全 8 プロトコルリファレンス・9 シナリオ、C++ L1 17 本・L2 15 本・L3 1 スイート 9 本）
 
 ## ビルド・テスト手順（Windows 10/11 x64 初版）
 
@@ -62,10 +63,17 @@ ctest --preset linux-clang-release -L L3 --output-on-failure
 - Tier 1 単体リファレンス: [`protocols/can_uds_doip/README.md`](protocols/can_uds_doip/README.md) / [`protocols/someip_avtp/README.md`](protocols/someip_avtp/README.md)
 - Tier 2 単体リファレンス: [`protocols/dds_zenoh/README.md`](protocols/dds_zenoh/README.md) / [`protocols/sovd_xcp/README.md`](protocols/sovd_xcp/README.md)
 - Tier 3 単体リファレンス: [`protocols/secoc_pqc/README.md`](protocols/secoc_pqc/README.md) / [`protocols/vss_mqtt_uprotocol/README.md`](protocols/vss_mqtt_uprotocol/README.md)
+- gRPC / AAOS vHAL リファレンス: [`protocols/grpc_vss/README.md`](protocols/grpc_vss/README.md) / [`protocols/vhal/README.md`](protocols/vhal/README.md)
 - リポジトリ固有規約: [`AGENTS.repo.md`](AGENTS.repo.md)
 - 調査統合レポート: [`web-investigation/phase3-synthesis.md`](web-investigation/phase3-synthesis.md)
 
 ## リリースノート
+
+### 未リリース
+
+- feat(engine): COVESA VSS / Kuksa.val v2 互換 gRPC Databroker（`grpc_vss`）および AOSP Virtualized AAOS Remote Vehicle HAL / IN-PROC AIDL 模擬（`vhal`）のリファレンス実装・4 種図解・拡張シナリオ 2 本（`b2_canfd_vhal_grpc_aaos`, `c2_vss_grpc_mqtt_v2c`）を追加しました
+- fix(ui): リアルタイム更新時のフォーカス・ドラッグ・トグル状態維持、実行中入力ロック、1 点目グラフマーカー、全画面単位自動統一（`µs`/`ms`）、ジッタスライダ・副統計・過去ラン成果物切替・パスコピー・再接続導線、中幅 2 列 Bento / モバイル 1 列レスポンシブ表示を修正しました
+- ci(release): `tools/version.cjs`（`vcpkg.json` 基準）と Canary プレリリース自動配布ワークフロー（`.github/workflows/canary-release.yml`）を整備しました
 
 ### 0.1.0（2027-01-01）
 
