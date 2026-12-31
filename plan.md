@@ -1,6 +1,6 @@
 # 作業計画書: automotive-network-lab 仕様策定・環境構築
 
-最終更新: 2026-12-31 22:25 JST  
+最終更新: 2027-01-01 00:55 JST  
 対象リポジトリ: https://github.com/prankster-freedom/automotive-network-lab  
 参照ナレッジベース: https://github.com/prankster-freedom/prankster-freedom-knowledgebase（`main` ブランチ）
 
@@ -13,16 +13,16 @@
 
 ## 2. 確定済みの前提条件
 
-| 項目                                     | 決定事項                                                                                                                                      |
-| :--------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------- |
-| 実行・開発環境                           | 初版は **Windows 10/11 (x64)**。後続でフォークし **Ubuntu 24.04+（WSL2 含む）** 対応を追加                                                    |
+| 項目                                     | 決定事項                                                                                                                                                               |
+| :--------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 実行・開発環境                           | 初版は **Windows 10/11 (x64)**。後続でフォークし **Ubuntu 24.04+（WSL2 含む）** 対応を追加                                                                             |
 | リファレンス実装の主言語・ツールチェーン | **C17 / C++20**、**`clang-cl`（MSVC ABI、VS 2026 `14.52` では `22.1+` 必須）** + Visual Studio Build Tools + **CMake 3.30+** + **Ninja** + **vcpkg（`x64-windows`）** |
-| テスト・可視化 UI                        | **Node.js 26 LTS + TypeScript + Vite**（ヘッドレス C/C++ エンジンとは REST / WebSocket / JSON 境界で分離）                                    |
-| OS・仮想化層の性能影響模擬               | アプローチ C 第 1 段階として、初版は 4 段直列 `Platform Profile`（統計・状態モデル注入＋デュアルクロック）を組み込み、将来 Ubuntu で実測較正  |
-| 図解・ドキュメント化                     | **Mermaid / PlantUML** を基本とし、**Lucivo** 互換・外部サイドカー JSON（`<文書名>.lucivo-layout.json`）で配置管理                           |
-| 初期ブランチ運用（`0.y.z`）              | 当面は **`main` + `feature/*`（および `fix/*`）**。Canary 2 段階運用は `1.0.0` 以降または別途指示時に導入                                     |
-| リポジトリ可視性                         | `public`（GitHub Actions `windows-latest` 無制限利用可）                                                                                      |
-| 利用 AI ツール・契約形態                 | **Antigravity（Pro / Ultra）** ＋ **Claude Code** 併用                                                                                        |
+| テスト・可視化 UI                        | **Node.js 26 LTS + TypeScript + Vite**（ヘッドレス C/C++ エンジンとは REST / WebSocket / JSON 境界で分離）                                                             |
+| OS・仮想化層の性能影響模擬               | アプローチ C 第 1 段階として、初版は 4 段直列 `Platform Profile`（統計・状態モデル注入＋デュアルクロック）を組み込み、将来 Ubuntu で実測較正                           |
+| 図解・ドキュメント化                     | **Mermaid / PlantUML** を基本とし、**Lucivo** 互換・外部サイドカー JSON（`<文書名>.lucivo-layout.json`）で配置管理                                                    |
+| 初期ブランチ運用（`0.y.z`）              | 当面は **`main` + `feature/*`（および `fix/*`）**。Canary 2 段階運用は `1.0.0` 以降または別途指示時に導入                                                              |
+| リポジトリ可視性                         | `public`（GitHub Actions `windows-latest` 無制限利用可）                                                                                                               |
+| 利用 AI ツール・契約形態                 | **Antigravity（Pro / Ultra）** ＋ **Claude Code** 併用                                                                                                                 |
 
 ## 3. 参照する既存ナレッジ（knowledgebase `main` ブランチ）
 
@@ -33,51 +33,54 @@
 
 ## 4. 全体フェーズと進捗
 
-| フェーズ                                 | 担当     | 内容                                                                                                     | 状態              | 成果物                                                                                               |
-| :--------------------------------------- | :------- | :------------------------------------------------------------------------------------------------------- | :---------------- | :--------------------------------------------------------------------------------------------------- |
-| **Phase 0: リポジトリ初期整備**          | 開発環境 | `remote-board`（orphan）作成、`main` への共通ルール・スキル一式移植                                      | **完了**          | `main` (`b62e511`), `remote-board:plan.md`                                                           |
-| **Phase 1: 調査設計・DR プロンプト作成** | 開発環境 | 初期スコープ案と Deep Research 用プロンプト（DR-1 / DR-2 / DR-3）の作成                                  | **完了**          | `remote-board:phase1-scope.md`, `remote-board:deep-research-prompts.md`                              |
-| **Phase 2: 広域サーベイ**                | 広域調査 | DR-1 / DR-2 / DR-3 を 3 本別々に実行し `feature/web-investigation` へ格納                                | **完了**          | `feature/web-investigation` (`ce3b15c`): `DR-1.md`〜`DR-3.md`                                        |
-| **Phase 3: 結果統合・補完調査・仕様確定** | 開発環境 | DR 結果と既存ナレッジ統合、規格/GitHub/vcpkg 一次検証、具体仕様書初版（SRS・ADS・`AGENTS.repo.md`）策定 | **完了**          | `main` (`61c7284`, PR #1 Rebase マージ済)                                                            |
-| **Phase 4: 実装開始（MVP: Tier 1）**     | 開発環境 | Step 4-1〜4-3 統合済。Step 4-4 実装・DTP 校正・CI 全 PASS（PR #4 レビュー待ち）                          | **Step 4-4 完了** | `main` (`f33de15`, PR #3 マージ済), PR #4 (`feature/mvp-e2e-ui`, `115f741`), Run `#52971577389` PASS |
-| **Phase 5: Tier 2 プロトコル拡張**       | 開発環境 | Fast DDS・Eclipse Zenoh・ASAM SOVD/SOVD2UDS・XCPlite・標準シナリオ `A-2`/`B-1`                           | **未着手**        | PR #4 マージ後に新ブランチで着手                                                                     |
+| フェーズ                                  | 担当     | 内容                                                                                                     | 状態     | 成果物                                                                                                   |
+| :---------------------------------------- | :------- | :------------------------------------------------------------------------------------------------------- | :------- | :------------------------------------------------------------------------------------------------------- |
+| **Phase 0: リポジトリ初期整備**           | 開発環境 | `remote-board`（orphan）作成、`main` への共通ルール・スキル一式移植                                      | **完了** | `main` (`b62e511`), `remote-board:plan.md`                                                               |
+| **Phase 1: 調査設計・DR プロンプト作成**  | 開発環境 | 初期スコープ案と Deep Research 用プロンプト（DR-1 / DR-2 / DR-3）の作成                                  | **完了** | `remote-board:phase1-scope.md`, `remote-board:deep-research-prompts.md`                                  |
+| **Phase 2: 広域サーベイ**                 | 広域調査 | DR-1 / DR-2 / DR-3 を 3 本別々に実行し `feature/web-investigation` へ格納                                | **完了** | `feature/web-investigation` (`ce3b15c`): `DR-1.md`〜`DR-3.md`                                            |
+| **Phase 3: 結果統合・補完調査・仕様確定** | 開発環境 | DR 結果と既存ナレッジ統合、規格/GitHub/vcpkg 一次検証、具体仕様書初版（SRS・ADS・`AGENTS.repo.md`）策定 | **完了** | `main` (`61c7284`, PR #1 Rebase マージ済)                                                                |
+| **Phase 4: 実装開始（MVP: Tier 1）**      | 開発環境 | コア基盤・Tier 1 プロトコル・REST/WS 制御サーバー・TypeScript UI MVP・DTP 設計/校正・CI 整備             | **完了** | `main` (`92a51b0`, PR #2 / #3 / #4 Rebase マージ済)                                                      |
+| **Phase 5: Tier 2 プロトコル拡張**        | 開発環境 | Fast DDS `3.6.3`・Zenoh `1.10.2`・ASAM SOVD/SOVD2UDS・XCPlite `V2.5.0`・4 種図解・標準シナリオ `A-2`/`B-1` | **完了** | `main` (`e56dffc`, PR #5 Rebase マージ済, Run `#52982062649` PASS)                                       |
+| **Phase 6: Tier 3 セキュリティ・V2C 拡張** | 開発環境 | OpenSSL `3.5.10` SecOC/PQC・`ngtcp2`/`nghttp3` HTTP/3・VSS/uProtocol/`paho-mqttpp3`・バスモデル・`B-2`/`C-1`/`C-2` | **完了** | `main` (`d15d8db`, PR #6 Rebase マージ済, Run `#52988179211` PASS)                                       |
+| **Phase 6 補完: 品質監査・UI 拡張・L4 準備** | 開発環境 | L0 自動監査 `tools/audit_repo.cjs`・CI 重複抑止・UI トポロジ構成表示・L4 目視サンプル出力対応            | **完了** | `main` (`3013789`, PR #7 Rebase マージ済, Run `#52993611632` PASS, `user-review-items.md` 作成済)        |
+| **Phase 7（次期フォーク）: Tier 4 Ubuntu 対応** | 後続フォーク | Ubuntu 24.04+（WSL2 含む）・SocketCAN/vcan・実機較正・`tc netem`・`gRPC`/`msquic` オプション拡張         | **未着手** | ユーザー L4 確認・`0.1.0` リリース判断後に別ブランチ/フォークで着手                                      |
 
-## 5. Phase 3 成果物一覧（PR #1 で `main` `61c7284` へ反映済）
+## 5. マージ済み PR 履歴（直線履歴 / すべて Rebase マージ）
 
-- **`web-investigation/phase3-synthesis.md`**: DR-1〜3 × knowledgebase 統合、一次情報訂正 5 点、OSS/vcpkg 検証マスター表、Tier 1〜4 ロードマップ
-- **`AGENTS.repo.md`**: 利用ツール、初期ブランチ運用、`clang-cl` + vcpkg 規約、ライセンス境界、Lucivo 4 種図解・サイドカー規約
-- **`doc/SRS.md` ＋ `doc/SRS/features/*.md`（計 6 ファイル）**: `ISO/IEC/IEEE 29148` 準拠、`FR-001`〜`FR-021`・`NFR-001`〜`NFR-010`、アクター/システム図
-- **`doc/ADS.md`**: Transport HAL、4 段 Platform Profile 拡張フック、デュアルクロック、3 ステージ非干渉プロファイリング、REST/WS 契約、依存版方針、L0〜L4 テスト境界、ファイル・モジュール・テスト依存マップ
+| PR   | 内容                                                                 | `main` SHA | CI Run（最終通過）                                                                                                        |
+| :--- | :------------------------------------------------------------------- | :--------- | :------------------------------------------------------------------------------------------------------------------------ |
+| PR #1 | Phase 3 調査統合・SRS/ADS/規約・仕様策定                             | `61c7284`  | —（文書・仕様フェーズ）                                                                                                   |
+| PR #2 | Step 4-2 ビルド骨格・コア基盤 4 モジュール・L1/L2・Windows CI        | `0664c01`  | [Run #52918817926](https://github.com/prankster-freedom/automotive-network-lab/actions/runs/52918817926)                  |
+| PR #3 | Step 4-3 Gateway 層・Tier 1 プロトコル（CAN/UDS/DoIP, SOME/IP, 1722） | `f33de15`  | [Run #52946142379](https://github.com/prankster-freedom/automotive-network-lab/actions/runs/52946142379)                  |
+| PR #4 | Step 4-4 E2E ワークベンチ・REST/WS 制御サーバー・TypeScript UI・DTP  | `92a51b0`  | [Run #52971577389](https://github.com/prankster-freedom/automotive-network-lab/actions/runs/52971577389)（6m16s）          |
+| PR #5 | Phase 5 Tier 2（Fast DDS・Zenoh・SOVD2UDS・XCPlite・`A-2`/`B-1`）    | `e56dffc`  | [Run #52982062649](https://github.com/prankster-freedom/automotive-network-lab/actions/runs/52982062649)（25m / 初回キャッシュ生成） |
+| PR #6 | Phase 6 Tier 3（SecOC/PQC・HTTP/3 QUIC・VSS/uProtocol/MQTT5・`B-2`/`C-1`/`C-2`） | `d15d8db` | [Run #52988179211](https://github.com/prankster-freedom/automotive-network-lab/actions/runs/52988179211)（30m57s / Tier 3 キャッシュ生成） |
+| PR #7 | L0 リポジトリ監査・CI 重複起動抑止・UI トポロジ表示・L4 サンプル出力 | `3013789`  | [Run #52993611632](https://github.com/prankster-freedom/automotive-network-lab/actions/runs/52993611632)（5m45s / キャッシュヒット） |
 
-## 6. Phase 3〜4 技術知見と実行計画
-
-### 6.1 ビルド・依存統合の技術知見（Step 4-2〜4-4 実証済）
+## 6. 実証済み技術知見（Phase 4〜6 集約）
 
 - **Windows ローカル環境**:
-  - **VS 2026（MSVC `14.52`）**: `STL1000` エラー回避のため **Clang `22+`** が必須。GitHub 配布の未署名 LLVM アーカイブは端末の実行制御で拒否される環境があるため、Microsoft 署名済の VS Build Tools 同梱 `VC\Tools\Llvm\x64\bin`（`clang-cl 22.1.3` / `clang-format 22.1.3`）を標準利用する。
-  - **vcpkg**: `work/toolchains/vcpkg`（Git 版 `2026-11-30`）＋バイナリキャッシュ `work/toolchains/vcpkg-archives`＋`work/toolchains/invoke-dev.ps1` で再現可能に構築済。
-- **外部 OSS 統合知見（Step 4-3 / Step 4-4）**:
-  - **`iso14229 0.11.0`**: tarball 内の `examples/` symlink 展開エラー回避のため、`iso14229.c` / `iso14229.h` 単体を SHA256 固定で直接取得し、`clang-cl` における `ISOTP_PACKED_STRUCT` マクロ位置エラーを CMake 側置換パッチで解消。また `UDSClientPoll()` は Negative Response（`0x7F`）受信時に `UDS_EVT_ResponseReceived` ではなく `UDS_EVT_Err` を発行するため、`UdsClientNode` 側で `recv_buf[0] == 0x7F` を応答として捕捉する。
-  - **`Open1722 v0.9.8`**: tarball 内 symlink（`_codeql_detected_source_root`）と上流 CMake の Windows 未対応を回避するため、`GIT_REPOSITORY` + `SOURCE_SUBDIR` スキップ方式で `open1722_c`（`InlineExports.c`）として統合。共通ヘッダ長マクロ名は `AVTPDU_COMMON_LEN`。
-  - **`vsomeip 3.8.0`**: vcpkg Boost `1.92.0` 最小構成（72 パッケージ、`boost-stacktrace` は `platform: linux`）で `vsomeip3.dll`（4.9 MB）をビルド・キャッシュ済。SOME/IP-TP の公式 JSON キーは **`"someip-tp"`** と **`"max-payload-size-unreliable"`**。同一プロセス連続実行では `create_application(name, cfg_path)`・ポート派生アプリ ID・`remove_application()` が安定動作に必須。
-  - **`ixwebsocket 13.0.0` + `cpp-httplib 0.73.0` + `glaze 9.1.0`（Step 4-4）**: `CMakePresets.json` の `VCPKG_MANIFEST_FEATURES=control` で有効化。Windows の `ixwebsocket` 既定 `mbedtls 3.6.8` 静的リンク時は `bcrypt` のリンクが必須。`glaze` のリフレクション対象 DTO 構造体は無名名前空間に置くと外部リンケージ不足でコンパイル失敗するため、必ず名前付き名前空間（`namespace detail`）へ配置する。
-  - **`ctest --preset` の `--output-junit` パス**: `ctest --preset` は `binaryDir` をカレントとして解釈するため、CI では `--output-junit junit-l1.xml` のように `binaryDir` 相対名を指定する（`build/.../junit-*.xml` と書くと二重パスになる）。
-- **既知事項・残リスク**:
-  - ローカル PC の実行制御により新規未署名 CLI（`anl_proto_runner.exe` / `anl_engine.exe`）の直接起動のみ `Access is denied` となる事象を確認済。コア実装を静的ライブラリ（`anl_control`）へ分離したことでローカル GTest 24 本は全件起動・PASS しており、`anl_engine.exe` 直接起動スモークは GitHub Actions Windows ランナー CI で検証済。
-  - Windows 版 `vsomeip 3.8.0` は `-DBOOST_ASIO_DISABLE_IOCP`（`select` 動作）制約下で動作。
-  - Linux 事前検証では `glaze 9.1.0` のため `clang-19+` が必須。
+  - **VS 2026（MSVC `14.52`）**: `STL1000` 回避のため **Clang `22+`** が必須。VS Build Tools 同梱の署名済 `clang-cl 22.1.3` / `clang-format 22.1.3` を `work/toolchains/invoke-dev.ps1` 経由で利用する。
+  - **ローカル実行制御（重要発見）**: 本 Windows 端末では PowerShell から未署名バイナリ（`anl_engine.exe` / `headless_scenarios_test.exe` 等）を直接起動すると `Access is denied` となるが、**`ctest.exe`（VS/CMake 配下プロセス）経由での起動はすべて許可される**。ローカルでの実実行・サンプル生成は `ctest --preset windows-clang-cl-release ...` 経由で行い、CLI 直接起動は GitHub Actions Windows ランナー CI で全 7 シナリオを継続検証する。
+- **外部 OSS 統合知見（Tier 1〜3）**:
+  - **Tier 1**:
+    - `iso14229 0.11.0`: 単一 C/H を SHA256 固定取得＋`clang-cl` 用 `ISOTP_PACKED_STRUCT` 置換。Negative Response (`0x7F`) は `UDS_EVT_Err` 経由で `recv_buf[0] == 0x7F` を捕捉。
+    - `Open1722 v0.9.8`: `GIT_REPOSITORY` + `SOURCE_SUBDIR` スキップで `InlineExports.c` を静的ビルド。
+    - `vsomeip 3.8.0`: Boost `1.92.0` 最小構成＋`-DBOOST_ASIO_DISABLE_IOCP`（`select` 動作）。SOME/IP-TP 公式 JSON キーは `"someip-tp"` / `"max-payload-size-unreliable"`。
+    - `ixwebsocket 13.0.0` + `glaze 9.1.0`: Windows `mbedtls` 静的リンクに `bcrypt` 必須。`glaze` DTO 構造体は無名名前空間禁止（`namespace detail` へ配置）。
+  - **Tier 2**:
+    - `Fast-DDS 3.6.3`: GitHub Actions Windows で `MAX_PATH`（260 文字）超過が発生するため、CI Configure 時に `"-DVCPKG_INSTALL_OPTIONS=--x-buildtrees-root=D:/vb"` が必須。
+    - `Eclipse Zenoh 1.10.2`: 公式 `windows-msvc-standalone.zip` 内の `zenohc::static` を利用し Rust ツールチェーン不要で静的リンク。
+    - `Vector XCPlite V2.5.0`: Windows では `XCPLITE_CONFIGURATION="default"` が必須（`no_a2l` は ELF/Mach-O セクション属性依存のため不可）。
+  - **Tier 3**:
+    - `OpenSSL 3.5.10` LTS: 追加ライブラリなしで AES-128-CMAC（SecOC）、`ML-DSA-44`（2,420 B 署名）、ハイブリッド PQC TLS 1.3（`X25519MLKEM768`）が動作。
+    - `ngtcp2 1.27.1` + `ngtcp2_crypto_ossl` + `nghttp3 1.20.0`: クライアント側に `recv_retry = ngtcp2_crypto_recv_retry_cb`、および `SSL_set_connect_state` / `SSL_set_accept_state` の明示設定が必須。
+    - `paho-mqttpp3 1.7.0`: Windows 動的リンク時は `PAHO_MQTTPP_IMPORTS` 定義が必須（`ARC-BUILD-003`）。GPL/EPL バイナリ非同梱方針（`NFR-007`）に基づき、内蔵ローカル MQTT 5.0 ループバックブローカー上で実 Paho クライアントを検証。
+  - **時刻軸とパイプライン**:
+    - 実時間（`SteadyNowNs`）で計測した QUIC ホップと仮想時間（`VirtualClockStrategy`）の下流 DoIP/UDS ホップを同一 `PlatformPipeline` へ流す際は、相対遅延を保持したまま仮想時刻軸へ写像する必要がある。
+    - `AaosVhalCarService` プリセットは Stage B に VHAL 100 Hz（10 ms 最小間隔）フィルタを持つため、複数信号トラフィック時は各パケットに固有 `signal_id` と物理到着時刻 `t1_bus_rx_ns` を渡す。
 
-### 6.2 Phase 4（MVP 実装: Tier 1）実行計画と進捗
+## 7. ユーザー確認事項（L4 目視・リリース判断）
 
-1. **Step 4-1（Phase 3 仕様レビュー・`main` 反映 PR・MVP ブランチ準備）** — **完了**: [PR #1](https://github.com/prankster-freedom/automotive-network-lab/pull/1) Rebase マージ（`main` `61c7284`）。
-2. **Step 4-2（ビルド骨格・コア基盤実装＋L1/L2 テスト＋Windows CI）** — **完了・`main` 統合済**: ローカル Windows 実機および [Run #52918817926](https://github.com/prankster-freedom/automotive-network-lab/actions/runs/52918817926) PASS 後、[PR #2](https://github.com/prankster-freedom/automotive-network-lab/pull/2) を Rebase マージ（`main` `0664c01`）。
-3. **Step 4-3（Tier 1 プロトコル単体リファレンス＆Gateway 層＆4 種図解）** — **完了・`main` 統合済**: ローカル Windows 実機および [Run #52946142379](https://github.com/prankster-freedom/automotive-network-lab/actions/runs/52946142379) PASS 後、[PR #3](https://github.com/prankster-freedom/automotive-network-lab/pull/3) を Rebase マージ（`main` `f33de15`）。
-4. **Step 4-4（最小 E2E ワークベンチ・REST/WS 制御サーバー・TypeScript UI MVP・DTP 設計/校正・L3 検証）** — **完了・PR #4 レビュー待ち**: [PR #4](https://github.com/prankster-freedom/automotive-network-lab/pull/4)（`feature/mvp-e2e-ui` `115f741`）。
-   - `doc/DTP/`（Bento Grid 12 列設計書 `DTP-UI-001`〜`008`・ラフ台帳 `RGH-001`〜`003`・素材台帳 `AST-001`〜`002`・本番昇格 `ui/src/assets/`）を作成し、Playwright ゲラ撮影による初校赤字 3 件修正→再校校了を完了。
-   - `engine/control/`（`anl_control` / `anl_engine`・`ARC-UI-001` REST/WS・シナリオ検証・差分比較・最小 E2E 2 本）、`scenarios/topologies/*.json`、`tools/schemas/*.json`、`ui/`（Node 26 / TS 7.1 / Vite 8.4 / Vitest 5.1 / Playwright 1.66）を実装。
-   - ローカル実機（L0 / C++ L1 13 本・L2 10 本・L3 1 本 / UI Vitest 8 本・Playwright L3 全 PASS、警告 0 件）および GitHub Actions CI（[Run #52971577389](https://github.com/prankster-freedom/automotive-network-lab/actions/runs/52971577389): `L0 Static` 19s / `UI TypeScript Build, Vitest & Playwright L3` 30s / `Windows clang-cl Build & L1/L2/L3 Tests` + `anl_engine.exe` CLI スモーク 6m16s、全ジョブ PASS）を通過。
-
-### 6.3 次工程（Phase 5: Tier 2 拡張）
-
-1. PR #4 のレビュー・`main` への Rebase マージ、および任意で L4 外部 GUI 確認（Wireshark / Perfetto UI / Lucivo 4 種図解実表示）。
-2. 新ブランチ（例: `feature/tier2-soa-diag-xcp`）を作成し、Fast DDS `3.6.3`・Eclipse Zenoh `1.10.2`・ASAM SOVD / SOVD2UDS・XCPlite `V2.5.0`、4 種図解リファレンス、および標準シナリオ `A-2` / `B-1` へ拡張する。
+帰宅後に確認いただく事項（Wireshark `.pcapng`・Perfetto UI `.pftrace`・Lucivo 全 6 単位 24 図解・DTP UI ゲラ・任意オプション拡張の要否）は、本ブランチの **[`user-review-items.md`](user-review-items.md)** にチェックリスト形式で整理済み。
+ローカルの `work/l4_samples/` には全 7 標準シナリオの実 `.pcapng` / `.pftrace` / `summary.json` / `metrics.csv` を生成済みのため、そのまま外部 GUI ツールで開いて確認可能。
