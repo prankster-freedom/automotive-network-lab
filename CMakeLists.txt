@@ -40,6 +40,8 @@ find_package(Threads REQUIRED)
 find_package(hdr_histogram CONFIG REQUIRED)
 find_package(glaze CONFIG REQUIRED)
 find_package(Boost CONFIG REQUIRED COMPONENTS filesystem)
+find_package(httplib CONFIG REQUIRED)
+find_package(ixwebsocket CONFIG REQUIRED)
 
 set(ANL_HDR_HISTOGRAM_TARGET
   $<IF:$<TARGET_EXISTS:hdr_histogram::hdr_histogram>,hdr_histogram::hdr_histogram,hdr_histogram::hdr_histogram_static>
@@ -367,6 +369,38 @@ target_link_libraries(anl_proto_runner
 )
 anl_configure_target(anl_proto_runner)
 
+# ---- engine/control (REST/WS 制御サーバー・シナリオ読込・差分比較・E2E ランナー) ----
+add_library(anl_control STATIC
+  engine/control/scenario_loader.cpp
+  engine/control/metrics_diff.cpp
+  engine/control/e2e_runner.cpp
+  engine/control/control_server.cpp
+)
+target_compile_features(anl_control PUBLIC cxx_std_20)
+target_include_directories(anl_control PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/engine")
+target_link_libraries(anl_control
+  PUBLIC
+    anl_gateway
+    anl_profiling
+    anl_adapter_can_uds_doip
+    anl_adapter_someip_avtp
+  PRIVATE
+    glaze::glaze
+    httplib::httplib
+    ixwebsocket::ixwebsocket
+    Threads::Threads
+)
+if(WIN32)
+  target_link_libraries(anl_control PRIVATE ws2_32 bcrypt)
+endif()
+anl_configure_target(anl_control)
+
+# ---- ヘッドレス E2E ＆ 制御サーバー CLI: anl_engine ----
+add_executable(anl_engine engine/control/engine_main.cpp)
+target_compile_features(anl_engine PRIVATE cxx_std_20)
+target_link_libraries(anl_engine PRIVATE anl_control)
+anl_configure_target(anl_engine)
+
 # ---- Tests (L1 Unit / L2 Integration) ----
 if(ANL_BUILD_TESTS)
   enable_testing()
@@ -393,6 +427,12 @@ if(ANL_BUILD_TESTS)
   anl_add_test(registry_router_test L1 tests/unit/registry_router_test.cpp anl_gateway)
   anl_add_test(doip_codec_test      L1 tests/unit/doip_codec_test.cpp      anl_adapter_can_uds_doip)
   anl_add_test(avtp_acf_test        L1 tests/unit/avtp_acf_test.cpp        anl_adapter_someip_avtp)
+  anl_add_test(scenario_schema_test L1 tests/unit/scenario_schema_test.cpp anl_control)
+  target_compile_definitions(scenario_schema_test
+    PRIVATE
+      ANL_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+  anl_add_test(diff_calc_test       L1 tests/unit/diff_calc_test.cpp       anl_control)
 
   # L2 結合・契約テスト（doc/ADS.md 7 章 ARC-MAP-001 準拠）
   anl_add_test(clock_diag_test        L2 tests/integration/clock_diag_test.cpp        anl_core)
@@ -417,6 +457,19 @@ if(ANL_BUILD_TESTS)
   anl_add_test(open1722_udp_test      L2 tests/integration/open1722_udp_test.cpp      anl_adapter_someip_avtp)
   anl_add_test(someip_tp_test         L2 tests/integration/someip_tp_test.cpp         anl_adapter_someip_avtp)
   target_compile_definitions(someip_tp_test
+    PRIVATE
+      ANL_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+  anl_add_test(control_api_contract_test L2 tests/integration/control_api_contract_test.cpp
+    anl_control httplib::httplib ixwebsocket::ixwebsocket)
+  target_compile_definitions(control_api_contract_test
+    PRIVATE
+      ANL_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+
+  # L3 ヘッドレス E2E テスト（doc/ADS.md 7 章 ARC-MAP-001 準拠）
+  anl_add_test(headless_scenarios_test L3 tests/e2e/headless_scenarios_test.cpp anl_control)
+  target_compile_definitions(headless_scenarios_test
     PRIVATE
       ANL_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
   )

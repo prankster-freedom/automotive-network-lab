@@ -1,0 +1,567 @@
+#include "control/e2e_runner.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <filesystem>
+#include <random>
+
+#include "adapters/can_uds_doip/can_uds_doip_adapters.hpp"
+#include "adapters/someip_avtp/open1722_udp_adapter.hpp"
+#include "adapters/someip_avtp/vsomeip_adapter.hpp"
+#include "core/clock_strategy.hpp"
+#include "gateway/gateway_router.hpp"
+#include "platform/platform_presets.hpp"
+#include "platform/platform_stage.hpp"
+#include "profiling/exporters.hpp"
+#include "transport/pcapng_writer.hpp"
+
+namespace anl::control {
+namespace {
+
+constexpr std::array<const char*, 4> kArtifactFileNames = {
+    "summary.json",
+    "metrics.csv",
+    "capture.pcapng",
+    "trace.pftrace",
+};
+
+std::string GenerateDefaultRunId(const std::string& scenario_id) {
+  const auto now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                          std::chrono::system_clock::now().time_since_epoch())
+                          .count();
+  return scenario_id + "-" + std::to_string(now_ms);
+}
+
+anl::platform::PlatformProfileConfig BuildProfileConfig(const ScenarioDefinition& scenario) {
+  anl::platform::PresetId preset = anl::platform::PresetId::kNativeBaseline;
+  (void)anl::platform::TryParsePresetId(scenario.profile_name, preset);
+  return anl::platform::MakePresetConfig(preset, scenario.traffic.seed);
+}
+
+void ApplyStageToggles(anl::platform::PlatformPipeline& pipeline,
+                       const RuntimeImpairmentConfig& imp) {
+  for (std::size_t i = 0; i < 4; ++i) {
+    pipeline.SetStageEnabled(i, imp.stage_enabled[i]);
+  }
+}
+
+void ComputeLinkBaselineImpairment(const ScenarioDefinition& scenario, double& base_delay_us,
+                                   double& jitter_us, double& loss_rate) {
+  base_delay_us = 0.0;
+  jitter_us = 0.0;
+  loss_rate = 0.0;
+  for (const auto& link : scenario.links) {
+    base_delay_us += std::max(0.0, link.base_delay_us);
+    jitter_us += std::max(0.0, link.jitter_us);
+    loss_rate = std::max(loss_rate, std::clamp(link.loss_rate, 0.0, 1.0));
+  }
+}
+
+void ApplyDynamicFaultAndProfile(anl::core::TraceTimestamps& ts, uint64_t now_ns,
+                                 const ScenarioDefinition& scenario,
+                                 const RuntimeImpairmentConfig& imp,
+                                 anl::platform::PlatformPipeline& pipeline, std::mt19937_64& rng,
+                                 std::vector<anl::core::TraceTimestamps>& out_traces) {
+  double link_delay_us = 0.0;
+  double link_jitter_us = 0.0;
+  double link_loss = 0.0;
+  ComputeLinkBaselineImpairment(scenario, link_delay_us, link_jitter_us, link_loss);
+
+  const double eff_loss = std::clamp(std::max(link_loss, imp.loss_rate), 0.0, 1.0);
+  std::uniform_real_distribution<double> u01(0.0, 1.0);
+  if (eff_loss > 0.0 && u01(rng) < eff_loss) {
+    ts.dropped = true;
+    ts.FillRemainingFrom(ts.t0_proto_tx_ns);
+    out_traces.push_back(ts);
+    return;
+  }
+
+  const double total_jitter = std::max(0.0, link_jitter_us + imp.jitter_us);
+  const double jitter_sample = (total_jitter > 0.0) ? (u01(rng) * total_jitter) : 0.0;
+  const uint64_t wire_delay_ns = static_cast<uint64_t>(
+      std::max(0.0, link_delay_us + imp.extra_delay_us + jitter_sample) * 1000.0);
+  if (ts.t1_bus_rx_ns < ts.t0_proto_tx_ns + wire_delay_ns) {
+    ts.t1_bus_rx_ns = ts.t0_proto_tx_ns + wire_delay_ns;
+  }
+  ts.FillRemainingFrom(ts.t0_proto_tx_ns);
+
+  anl::platform::SimulatedPacket pkt;
+  pkt.timestamps = ts;
+  pkt.ready_time_ns = std::max(now_ns, ts.t1_bus_rx_ns);
+
+  std::vector<anl::platform::SimulatedPacket> ready;
+  pipeline.ProcessPacket(pkt, pkt.ready_time_ns, ready);
+  pipeline.FlushAllDue(pkt.ready_time_ns + 50'000'000ULL, ready);
+
+  if (ready.empty()) {
+    ts.dropped = true;
+    out_traces.push_back(ts);
+    return;
+  }
+  for (auto& rp : ready) {
+    rp.timestamps.FillRemainingFrom(rp.timestamps.t0_proto_tx_ns);
+    out_traces.push_back(rp.timestamps);
+  }
+}
+
+bool ExecuteCanFdZcu1722Slice(const ScenarioDefinition& scenario,
+                              const RuntimeImpairmentConfig& imp,
+                              anl::platform::PlatformPipeline& pipeline, std::mt19937_64& rng,
+                              uint32_t frame_count, uint64_t& seq_counter,
+                              const std::string& pcap_path, bool run_vsomeip_hop,
+                              const std::string& vsomeip_work_dir,
+                              std::vector<anl::core::TraceTimestamps>& out_traces,
+                              std::string& out_error) {
+  anl::core::VirtualClockStrategy clock(1'000'000ULL + seq_counter * 10'000ULL);
+  anl::adapters::can_uds_doip::CanBusAdapter can_adapter(&clock);
+  anl::adapters::someip_avtp::Open1722UdpAdapter avtp_tx(&clock);
+  anl::adapters::someip_avtp::Open1722UdpAdapter avtp_rx(&clock);
+
+  anl::gateway::AdapterNodeConfig can_cfg;
+  can_cfg.node_id = "ecu_ctrl";
+  can_cfg.protocol_id = "can_fd_xl";
+  can_cfg.transport_mode = "can_fd";
+  can_cfg.can_brs = true;
+  can_cfg.nominal_bitrate_bps = 500'000ULL;
+  can_cfg.data_bitrate_bps = 2'000'000ULL;
+  can_cfg.payload_bytes = std::min<uint32_t>(scenario.traffic.payload_bytes, 64);
+  if (!pcap_path.empty()) {
+    can_cfg.output_dir = std::filesystem::path(pcap_path).parent_path().string();
+  }
+  if (!can_adapter.Configure(can_cfg) || !can_adapter.Start()) {
+    out_error = "CanBusAdapter 起動失敗: " + can_adapter.LastError();
+    return false;
+  }
+
+  anl::adapters::someip_avtp::Open1722AdapterConfig rx_cfg;
+  rx_cfg.mode = anl::adapters::someip_avtp::AvtpStreamMode::kNtscf;
+  rx_cfg.local_addr = {"127.0.0.20", 0};
+  rx_cfg.remote_addr = {"127.0.0.10", 0};
+  if (!avtp_rx.ConfigureDirect(rx_cfg) || !avtp_rx.Start()) {
+    can_adapter.Stop();
+    out_error = "Open1722 受信起動失敗: " + avtp_rx.LastError();
+    return false;
+  }
+
+  anl::adapters::someip_avtp::Open1722AdapterConfig tx_cfg;
+  tx_cfg.mode = anl::adapters::someip_avtp::AvtpStreamMode::kNtscf;
+  tx_cfg.local_addr = {"127.0.0.10", 0};
+  tx_cfg.remote_addr = {"127.0.0.20", avtp_rx.BoundPort()};
+  if (!avtp_tx.ConfigureDirect(tx_cfg) || !avtp_tx.Start()) {
+    avtp_rx.Stop();
+    can_adapter.Stop();
+    out_error = "Open1722 送信起動失敗: " + avtp_tx.LastError();
+    return false;
+  }
+
+  anl::gateway::GatewayRouter router(&clock);
+  (void)router.AttachAdapter("can_in", &can_adapter);
+  (void)router.AttachAdapter("avtp_out", &avtp_tx);
+  anl::gateway::RouteRule rule;
+  rule.source_instance = "can_in";
+  rule.target_instance = "avtp_out";
+  rule.vss_path_prefix = "";  // CAN フレーム受信時は全信号を ZCU -> IEEE 1722 へ中継
+  (void)router.AddRoute(rule);
+
+  std::vector<anl::core::TraceTimestamps> received_raw;
+  avtp_rx.SetOnReceive(
+      [&](const anl::core::SignalEnvelope& env) { received_raw.push_back(env.timestamps); });
+
+  const std::vector<std::byte> payload(can_cfg.payload_bytes, std::byte{0x42});
+  for (uint32_t i = 0; i < frame_count; ++i) {
+    ++seq_counter;
+    anl::core::SignalEnvelope env;
+    env.vss_path = "Vehicle.Chassis.WheelSpeed";
+    env.vss_path_hash = 0x100 + (seq_counter % 64);
+    env.trace_id = seq_counter;
+    env.timestamps.trace_id = seq_counter;
+    env.timestamps.msg_seq_id = seq_counter;
+    env.timestamps.signal_id = env.vss_path_hash;
+    env.timestamps.payload_bytes = can_cfg.payload_bytes;
+    env.timestamps.wire_bytes = can_cfg.payload_bytes + 36;
+    env.timestamps.t0_proto_tx_ns = clock.NowNs();
+    env.payload = payload;
+    (void)can_adapter.Publish(env);
+    clock.AdvanceByNs(scenario.traffic.period_us * 1000ULL);
+  }
+  (void)can_adapter.FlushAndDispatch();
+  (void)avtp_tx.FlushPendingBatch();
+
+  std::vector<anl::adapters::someip_avtp::AvtpUdpEnvelope> pkts;
+  (void)avtp_rx.PollReceiveAll(pkts);
+  avtp_tx.Stop();
+  avtp_rx.Stop();
+  can_adapter.Stop();
+
+  for (auto ts : received_raw) {
+    ApplyDynamicFaultAndProfile(ts, clock.NowNs(), scenario, imp, pipeline, rng, out_traces);
+  }
+
+  if (run_vsomeip_hop) {
+    anl::adapters::someip_avtp::VsomeipAdapter someip_adapter;
+    anl::adapters::someip_avtp::VsomeipRunConfig scfg;
+    scfg.transport_mode = anl::adapters::someip_avtp::SomeipTransportMode::kUdpTp;
+    scfg.payload_bytes = std::max<uint32_t>(scenario.traffic.payload_bytes, 64);
+    scfg.message_count = 2;
+    scfg.service_port = static_cast<uint16_t>(31200 + (scenario.traffic.seed % 1000));
+    scfg.timeout_ms = 5000;
+    const auto sres = someip_adapter.RunLoopbackExchange(scfg, vsomeip_work_dir, true);
+    for (auto ts : sres.traces) {
+      ++seq_counter;
+      ts.trace_id = seq_counter;
+      ts.msg_seq_id = seq_counter;
+      ApplyDynamicFaultAndProfile(ts, ts.t1_bus_rx_ns, scenario, imp, pipeline, rng, out_traces);
+    }
+  }
+  return true;
+}
+
+bool ExecuteDoipUdsSlice(const ScenarioDefinition& scenario, const RuntimeImpairmentConfig& imp,
+                         anl::platform::PlatformPipeline& pipeline, std::mt19937_64& rng,
+                         uint32_t tx_count, uint64_t& seq_counter, const std::string& out_dir,
+                         std::vector<anl::core::TraceTimestamps>& out_traces,
+                         std::string& out_error) {
+  anl::core::VirtualClockStrategy clock(2'000'000ULL + seq_counter * 20'000ULL);
+  anl::adapters::can_uds_doip::DoipUdsGatewayAdapter adapter(&clock);
+  anl::gateway::AdapterNodeConfig cfg;
+  cfg.node_id = "zcu_diag_gw";
+  cfg.protocol_id = "can_uds_doip";
+  cfg.output_dir = out_dir;
+  if (!adapter.Configure(cfg) || !adapter.Start()) {
+    out_error = "DoipUdsGatewayAdapter 起動失敗: " + adapter.LastError();
+    return false;
+  }
+  const std::vector<uint8_t> req = {0x22, 0xF1, 0x90};
+  const uint32_t iterations = std::max<uint32_t>(1, tx_count);
+  for (uint32_t i = 0; i < iterations; ++i) {
+    const auto res = adapter.ExecuteScenarioTransaction(req, 0x0E80, 0x0100, true);
+    for (auto ts : res.traces) {
+      ++seq_counter;
+      ts.trace_id = seq_counter;
+      ts.msg_seq_id = seq_counter;
+      ApplyDynamicFaultAndProfile(ts, clock.NowNs(), scenario, imp, pipeline, rng, out_traces);
+    }
+    clock.AdvanceByNs(scenario.traffic.period_us * 1000ULL);
+  }
+  adapter.Stop();
+  return true;
+}
+
+void EnsurePlaceholderPcapIfMissing(const std::string& out_dir) {
+  namespace fs = std::filesystem;
+  const fs::path pcap_path = fs::path(out_dir) / "capture.pcapng";
+  std::error_code ec;
+  if (fs::exists(pcap_path, ec) && fs::file_size(pcap_path, ec) > 0) {
+    return;
+  }
+  anl::transport::PcapngCanWriter writer;
+  if (writer.Open(pcap_path.string())) {
+    anl::transport::CanFrame frame{};
+    frame.can_id = 0x120;
+    frame.format = anl::transport::CanFormat::kFd;
+    frame.length = 4;
+    frame.data[0] = std::byte{0x01};
+    frame.data[1] = std::byte{0x02};
+    frame.data[2] = std::byte{0x03};
+    frame.data[3] = std::byte{0x04};
+    (void)writer.WriteFrame(frame, 1000ULL);
+    writer.Close();
+  }
+}
+
+void ExportAllArtifacts(const std::string& out_dir, const anl::profiling::MetricsSnapshot& snap,
+                        const std::vector<anl::core::TraceTimestamps>& traces) {
+  namespace fs = std::filesystem;
+  fs::create_directories(out_dir);
+  (void)anl::profiling::WriteSummaryJsonFile(snap, (fs::path(out_dir) / "summary.json").string());
+  (void)anl::profiling::WriteMetricsCsvFile(snap, (fs::path(out_dir) / "metrics.csv").string());
+  (void)anl::profiling::PerfettoTraceExporter::ExportEvents(
+      traces, (fs::path(out_dir) / "trace.pftrace").string());
+  EnsurePlaceholderPcapIfMissing(out_dir);
+}
+
+}  // namespace
+
+std::vector<RunArtifactInfo> CollectRunArtifacts(const std::string& output_dir) {
+  namespace fs = std::filesystem;
+  std::vector<RunArtifactInfo> list;
+  list.reserve(kArtifactFileNames.size());
+  for (const char* fname : kArtifactFileNames) {
+    const fs::path p = fs::path(output_dir) / fname;
+    std::error_code ec;
+    RunArtifactInfo info;
+    info.name = fname;
+    info.path = p.generic_string();
+    info.exists = fs::exists(p, ec);
+    info.size_bytes = info.exists ? static_cast<uint64_t>(fs::file_size(p, ec)) : 0;
+    list.push_back(std::move(info));
+  }
+  return list;
+}
+
+E2ERunResult E2EScenarioRunner::RunBatch(const ScenarioDefinition& scenario,
+                                         const std::string& output_dir, const std::string& run_id,
+                                         const RuntimeImpairmentConfig& initial_impairment) {
+  E2ERunResult result;
+  result.run_id = run_id.empty() ? GenerateDefaultRunId(scenario.scenario_id) : run_id;
+  result.scenario_id = scenario.scenario_id;
+  result.output_dir = output_dir;
+
+  std::vector<std::string> val_errors;
+  if (!ValidateScenario(scenario, val_errors)) {
+    result.status = "error";
+    result.passed_thresholds = false;
+    result.failure_reason = val_errors.empty() ? "シナリオ検証エラー" : val_errors.front();
+    return result;
+  }
+
+  std::filesystem::create_directories(output_dir);
+  const auto wall_start = std::chrono::steady_clock::now();
+  const auto diag =
+      anl::core::RunClockSelfDiagnostics(scenario.traffic.clock_strategy == "realtime");
+
+  anl::platform::PlatformPipeline pipeline(BuildProfileConfig(scenario));
+  ApplyStageToggles(pipeline, initial_impairment);
+  std::mt19937_64 rng(scenario.traffic.seed);
+  uint64_t seq_counter = 0;
+  std::vector<anl::core::TraceTimestamps> traces;
+  std::string err;
+
+  bool ok = false;
+  if (scenario.topology_kind == "canfd_zcu_1722_someip") {
+    ok = ExecuteCanFdZcu1722Slice(
+        scenario, initial_impairment, pipeline, rng, scenario.traffic.message_count, seq_counter,
+        (std::filesystem::path(output_dir) / "capture.pcapng").string(),
+        scenario.traffic.enable_vsomeip_hop,
+        (std::filesystem::path(output_dir) / "vsomeip").string(), traces, err);
+  } else if (scenario.topology_kind == "doip_uds_docan") {
+    ok = ExecuteDoipUdsSlice(scenario, initial_impairment, pipeline, rng,
+                             scenario.traffic.message_count, seq_counter, output_dir, traces, err);
+  } else {
+    err = "未対応の topology_kind: " + scenario.topology_kind;
+  }
+
+  if (!ok) {
+    result.status = "error";
+    result.passed_thresholds = false;
+    result.failure_reason = err;
+    return result;
+  }
+
+  anl::profiling::MetricsAggregator agg(std::max<std::size_t>(4096, traces.size() * 2),
+                                        result.run_id, scenario.scenario_id, scenario.profile_name);
+  agg.SetClockDiagnostics(diag);
+  for (const auto& ts : traces) {
+    (void)agg.Record(ts);
+  }
+  (void)agg.DrainOnce(traces.size() + 16);
+
+  const double elapsed_sec = std::max(
+      1e-3, std::chrono::duration<double>(std::chrono::steady_clock::now() - wall_start).count());
+  agg.SetRunDurationSec(elapsed_sec);
+  result.snapshot = agg.BuildSnapshot();
+  result.traces_count = traces.size();
+
+  ExportAllArtifacts(output_dir, result.snapshot, traces);
+  result.artifacts = CollectRunArtifacts(output_dir);
+
+  if (result.snapshot.total_latency.p99_us > scenario.thresholds.max_p99_us) {
+    result.passed_thresholds = false;
+    result.failure_reason = "p99 遅延が閾値を超過しました";
+  } else if (result.snapshot.loss_rate > scenario.thresholds.max_loss_rate) {
+    result.passed_thresholds = false;
+    result.failure_reason = "ロス率が閾値を超過しました";
+  } else {
+    result.passed_thresholds = true;
+  }
+  result.status = "completed";
+  return result;
+}
+
+ActiveRunSession::ActiveRunSession(std::string run_id, ScenarioDefinition scenario,
+                                   std::string output_dir,
+                                   RuntimeImpairmentConfig initial_impairment, uint32_t max_cycles)
+    : run_id_(std::move(run_id)),
+      scenario_(std::move(scenario)),
+      output_dir_(std::move(output_dir)),
+      max_cycles_(max_cycles),
+      impairment_(initial_impairment) {}
+
+ActiveRunSession::~ActiveRunSession() {
+  stop_requested_.store(true, std::memory_order_release);
+  if (worker_.joinable()) {
+    worker_.join();
+  }
+}
+
+bool ActiveRunSession::Start(TelemetryCallback on_telemetry) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  if (status_ == "running") {
+    return false;
+  }
+  status_ = "running";
+  stop_requested_.store(false, std::memory_order_release);
+  finished_.store(false, std::memory_order_release);
+  std::filesystem::create_directories(output_dir_);
+  worker_ = std::thread(&ActiveRunSession::WorkerLoop, this, std::move(on_telemetry));
+  return true;
+}
+
+void ActiveRunSession::UpdateImpairment(const RuntimeImpairmentConfig& cfg) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  impairment_.extra_delay_us = std::max(0.0, cfg.extra_delay_us);
+  impairment_.jitter_us = std::max(0.0, cfg.jitter_us);
+  impairment_.loss_rate = std::clamp(cfg.loss_rate, 0.0, 1.0);
+  impairment_.stage_enabled = cfg.stage_enabled;
+}
+
+E2ERunResult ActiveRunSession::Stop() {
+  stop_requested_.store(true, std::memory_order_release);
+  if (worker_.joinable()) {
+    worker_.join();
+  }
+  return LastResult();
+}
+
+std::string ActiveRunSession::Status() const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  return status_;
+}
+
+RuntimeImpairmentConfig ActiveRunSession::CurrentImpairment() const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  return impairment_;
+}
+
+anl::profiling::MetricsSnapshot ActiveRunSession::CurrentSnapshot() const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  return latest_snapshot_;
+}
+
+std::vector<RunArtifactInfo> ActiveRunSession::Artifacts() const {
+  return CollectRunArtifacts(output_dir_);
+}
+
+E2ERunResult ActiveRunSession::LastResult() const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  return final_result_;
+}
+
+void ActiveRunSession::WorkerLoop(TelemetryCallback on_telemetry) {
+  const auto diag =
+      anl::core::RunClockSelfDiagnostics(scenario_.traffic.clock_strategy == "realtime");
+  const auto wall_start = std::chrono::steady_clock::now();
+
+  anl::profiling::MetricsAggregator agg(16384, run_id_, scenario_.scenario_id,
+                                        scenario_.profile_name);
+  agg.SetClockDiagnostics(diag);
+
+  anl::platform::PlatformPipeline pipeline(BuildProfileConfig(scenario_));
+  std::mt19937_64 rng(scenario_.traffic.seed);
+  uint64_t seq_counter = 0;
+  uint32_t cycle = 0;
+  const uint32_t interval_ms =
+      std::clamp<uint32_t>(scenario_.traffic.continuous_interval_ms, 80, 250);
+
+  while (!stop_requested_.load(std::memory_order_acquire)) {
+    RuntimeImpairmentConfig cur_imp;
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      cur_imp = impairment_;
+    }
+    ApplyStageToggles(pipeline, cur_imp);
+
+    std::vector<anl::core::TraceTimestamps> batch_traces;
+    std::string err;
+    bool ok = false;
+    if (scenario_.topology_kind == "canfd_zcu_1722_someip") {
+      const uint32_t batch_n = std::clamp<uint32_t>(scenario_.traffic.message_count / 4, 4, 16);
+      // 初回サイクルのみ pcap 出力し、連続サイクルでは高速 1722 疎通を維持する。
+      const std::string pcap_path =
+          (cycle == 0) ? (std::filesystem::path(output_dir_) / "capture.pcapng").string() : "";
+      ok = ExecuteCanFdZcu1722Slice(scenario_, cur_imp, pipeline, rng, batch_n, seq_counter,
+                                    pcap_path, false, "", batch_traces, err);
+    } else {
+      ok = ExecuteDoipUdsSlice(scenario_, cur_imp, pipeline, rng, 2, seq_counter,
+                               (cycle == 0) ? output_dir_ : "", batch_traces, err);
+    }
+
+    if (!ok) {
+      std::lock_guard<std::mutex> lock(mutex_);
+      status_ = "error";
+      failure_reason_ = err;
+      break;
+    }
+
+    for (const auto& ts : batch_traces) {
+      (void)agg.Record(ts);
+    }
+    (void)agg.DrainOnce(batch_traces.size() + 16);
+    const double elapsed_sec = std::max(
+        1e-3, std::chrono::duration<double>(std::chrono::steady_clock::now() - wall_start).count());
+    agg.SetRunDurationSec(elapsed_sec);
+    const auto snap = agg.BuildSnapshot();
+
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      latest_snapshot_ = snap;
+      if (all_traces_.size() < 4096) {
+        all_traces_.insert(all_traces_.end(), batch_traces.begin(), batch_traces.end());
+      }
+    }
+
+    if (on_telemetry) {
+      on_telemetry(run_id_, "running", snap, cur_imp);
+    }
+
+    ++cycle;
+    if (max_cycles_ > 0 && cycle >= max_cycles_) {
+      break;
+    }
+
+    const auto sleep_end =
+        std::chrono::steady_clock::now() + std::chrono::milliseconds(interval_ms);
+    while (!stop_requested_.load(std::memory_order_acquire) &&
+           std::chrono::steady_clock::now() < sleep_end) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(15));
+    }
+  }
+
+  RuntimeImpairmentConfig final_imp;
+  anl::profiling::MetricsSnapshot final_snap;
+  std::string final_status;
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (status_ == "running") {
+      status_ = stop_requested_.load(std::memory_order_acquire) ? "stopped" : "completed";
+    }
+    FinalizeArtifactsLocked();
+    final_imp = impairment_;
+    final_snap = latest_snapshot_;
+    final_status = status_;
+  }
+
+  if (on_telemetry) {
+    on_telemetry(run_id_, final_status, final_snap, final_imp);
+  }
+  finished_.store(true, std::memory_order_release);
+}
+
+void ActiveRunSession::FinalizeArtifactsLocked() {
+  ExportAllArtifacts(output_dir_, latest_snapshot_, all_traces_);
+  final_result_.run_id = run_id_;
+  final_result_.scenario_id = scenario_.scenario_id;
+  final_result_.status = status_;
+  final_result_.failure_reason = failure_reason_;
+  final_result_.output_dir = output_dir_;
+  final_result_.traces_count = all_traces_.size();
+  final_result_.snapshot = latest_snapshot_;
+  final_result_.artifacts = CollectRunArtifacts(output_dir_);
+  final_result_.passed_thresholds =
+      (status_ != "error") &&
+      (latest_snapshot_.total_latency.p99_us <= scenario_.thresholds.max_p99_us) &&
+      (latest_snapshot_.loss_rate <= scenario_.thresholds.max_loss_rate);
+}
+
+}  // namespace anl::control
