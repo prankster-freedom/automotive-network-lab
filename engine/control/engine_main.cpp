@@ -6,6 +6,7 @@
 #include <thread>
 #include <vector>
 
+#include "anl_version.hpp"
 #include "control/control_server.hpp"
 #include "control/e2e_runner.hpp"
 #include "control/metrics_diff.hpp"
@@ -19,6 +20,7 @@ void OnSignal(int) { g_shutdown_requested.store(true, std::memory_order_release)
 
 void PrintUsage() {
   std::cout << "使い方:\n"
+            << "  anl_engine --version\n"
             << "  anl_engine run --scenario <json> [--profile <name>] [--seed <n>] "
                "[--clock virtual|realtime] [--out-dir <dir>]\n"
             << "  anl_engine serve [--host 127.0.0.1] [--port 8080] [--ws-port 8081] "
@@ -168,6 +170,10 @@ int main(int argc, char* argv[]) {
   const std::string cmd = argv[1];
   if (cmd == "--help" || cmd == "-h") {
     PrintUsage();
+    return 0;
+  }
+  if (cmd == "--version" || cmd == "-V") {
+    std::cout << "anl_engine " << kAnlVersionString << "\n";
     return 0;
   }
   if (cmd == "run") return CmdRun(argc, argv);

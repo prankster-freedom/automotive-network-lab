@@ -1,0 +1,178 @@
+syntax = "proto3";
+
+package anl.proto;
+
+// COVESA VSS / Kuksa.val v2 互換の車両信号値
+message VssSignalValue {
+  string path = 1;
+  uint64 seq_id = 2;
+  uint64 t0_proto_tx_ns = 3;
+  uint64 t1_server_rx_ns = 4;
+  oneof typed_value {
+    double double_val = 10;
+    int64 int_val = 11;
+    bool bool_val = 12;
+    string string_val = 13;
+    bytes bytes_val = 14;
+  }
+  bytes payload = 20;
+}
+
+message PublishValueRequest {
+  VssSignalValue signal = 1;
+}
+
+message PublishValueResponse {
+  bool accepted = 1;
+  uint64 server_rx_ns = 2;
+  string message = 3;
+}
+
+message GetValueRequest {
+  string path = 1;
+}
+
+message GetValueResponse {
+  bool found = 1;
+  VssSignalValue signal = 2;
+}
+
+message SubscribeSignalsRequest {
+  repeated string paths = 1;
+  uint32 max_events = 2;
+  uint32 interval_us = 3;
+  uint32 payload_bytes = 4;
+  bool simulate_stall = 5;
+  uint32 stall_ms = 6;
+}
+
+message PushStreamSummary {
+  uint32 received_count = 1;
+  uint64 total_payload_bytes = 2;
+  uint64 last_server_rx_ns = 3;
+}
+
+message ActuateRequest {
+  string path = 1;
+  VssSignalValue desired = 2;
+  bool authorized = 3;
+}
+
+message ActuateResponse {
+  bool applied = 1;
+  string message = 2;
+}
+
+// COVESA VSS / Kuksa.val v2 互換 gRPC Databroker サービス
+service VssDatabrokerService {
+  rpc PublishValue(PublishValueRequest) returns (PublishValueResponse);
+  rpc GetValue(GetValueRequest) returns (GetValueResponse);
+  rpc SubscribeSignals(SubscribeSignalsRequest) returns (stream VssSignalValue);
+  rpc PushSignalStream(stream VssSignalValue) returns (PushStreamSummary);
+  rpc Actuate(ActuateRequest) returns (ActuateResponse);
+}
+
+// AOSP Vehicle HAL (Virtualized AAOS / Trout 互換) メッセージ定義
+enum VhalProtoStatus {
+  VHAL_PROTO_OK = 0;
+  VHAL_PROTO_TRY_AGAIN = 1;
+  VHAL_PROTO_INVALID_ARG = 2;
+  VHAL_PROTO_NOT_AVAILABLE = 3;
+  VHAL_PROTO_ACCESS_DENIED = 4;
+  VHAL_PROTO_INTERNAL_ERROR = 5;
+}
+
+message VhalPropConfigMsg {
+  int32 prop_id = 1;
+  string name = 2;
+  int32 access = 3;       // 1=READ, 2=WRITE, 3=READ_WRITE
+  int32 change_mode = 4;  // 0=STATIC, 1=ON_CHANGE, 2=CONTINUOUS
+  float min_sample_rate_hz = 5;
+  float max_sample_rate_hz = 6;
+  bool supports_vur = 7;
+  repeated int32 area_ids = 8;
+  float min_float_value = 9;
+  float max_float_value = 10;
+  bool has_float_bounds = 11;
+}
+
+message VhalPropValueMsg {
+  int32 prop_id = 1;
+  int32 area_id = 2;
+  int64 timestamp_ns = 3;
+  uint64 trace_id = 4;
+  repeated int32 int32_values = 5;
+  repeated float float_values = 6;
+  string string_value = 7;
+  bytes byte_values = 8;
+  bool used_shm_large_parcelable = 9;
+}
+
+message VhalGetAllConfigsRequest {}
+
+message VhalGetAllConfigsResponse {
+  repeated VhalPropConfigMsg configs = 1;
+}
+
+message VhalGetValueRequestItem {
+  int32 prop_id = 1;
+  int32 area_id = 2;
+}
+
+message VhalGetValuesRequest {
+  repeated VhalGetValueRequestItem items = 1;
+}
+
+message VhalGetValueResultItem {
+  VhalProtoStatus status = 1;
+  VhalPropValueMsg value = 2;
+  string error_message = 3;
+}
+
+message VhalGetValuesResponse {
+  repeated VhalGetValueResultItem results = 1;
+}
+
+message VhalSetValuesRequest {
+  repeated VhalPropValueMsg values = 1;
+}
+
+message VhalSetValueResultItem {
+  int32 prop_id = 1;
+  int32 area_id = 2;
+  VhalProtoStatus status = 3;
+  string error_message = 4;
+}
+
+message VhalSetValuesResponse {
+  repeated VhalSetValueResultItem results = 1;
+}
+
+message VhalStreamSubscribeRequest {
+  int32 prop_id = 1;
+  int32 area_id = 2;
+  float requested_sample_rate_hz = 3;
+  bool enable_vur = 4;
+  uint32 event_count = 5;
+  uint32 interval_us = 6;
+  string scenario_mode = 7;
+  uint32 large_payload_bytes = 8;
+}
+
+message VhalStreamEventMsg {
+  uint64 seq_id = 1;
+  uint64 t0_tx_ns = 2;
+  uint64 t1_server_rx_ns = 3;
+  uint64 vur_filtered_total = 4;
+  uint64 rate_limited_total = 5;
+  uint64 shm_parcelable_total = 6;
+  VhalPropValueMsg value = 7;
+}
+
+// AOSP Virtualized AAOS Remote VHAL 互換 gRPC サービス
+service RemoteVehicleHalService {
+  rpc GetAllPropConfigs(VhalGetAllConfigsRequest) returns (VhalGetAllConfigsResponse);
+  rpc GetValues(VhalGetValuesRequest) returns (VhalGetValuesResponse);
+  rpc SetValues(VhalSetValuesRequest) returns (VhalSetValuesResponse);
+  rpc StartPropertyValuesStream(VhalStreamSubscribeRequest) returns (stream VhalStreamEventMsg);
+}

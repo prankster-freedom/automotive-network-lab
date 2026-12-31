@@ -1,0 +1,71 @@
+{
+  "scenario_id": "b2_canfd_vhal_grpc_aaos",
+  "title": "B-2 拡張ベンチマーク: CAN-FD → Remote VHAL (gRPC) → AAOS IVI 対比",
+  "description": "仮想化 AAOS（Trout Remote VHAL 構成）を想定し、CAN-FD 相当の車速・ギア・HVAC 信号を Remote VHAL（gRPC）および IN-PROC AIDL 経路で配送し、VUR（値変化時通知）・レート制限・LargeParcelable 閾値・AaosVhalCarService 境界遅延を評価するシナリオ。",
+  "use_case": "B-2",
+  "topology_kind": "b2_canfd_vhal_grpc_aaos",
+  "profile_name": "AaosVhalCarService",
+  "nodes": [
+    {
+      "id": "canfd_vehicle_bus",
+      "role": "client",
+      "protocol_id": "can_fd_xl",
+      "transport_mode": "can_fd",
+      "local_ip": "127.0.0.10",
+      "local_port": 0
+    },
+    {
+      "id": "remote_vhal_host",
+      "role": "gateway",
+      "protocol_id": "vhal",
+      "transport_mode": "remote_grpc",
+      "local_ip": "127.0.0.1",
+      "local_port": 0
+    },
+    {
+      "id": "aaos_vss_consumer",
+      "role": "server",
+      "protocol_id": "grpc_vss",
+      "transport_mode": "server_stream",
+      "local_ip": "127.0.0.1",
+      "local_port": 0
+    }
+  ],
+  "links": [
+    {
+      "id": "link_canfd_to_vhal",
+      "source": "canfd_vehicle_bus",
+      "target": "remote_vhal_host",
+      "protocol_id": "vhal",
+      "bandwidth_bps": 1000000000,
+      "base_delay_us": 60.0,
+      "jitter_us": 15.0,
+      "loss_rate": 0.0,
+      "profile_name": "AaosVhalCarService"
+    },
+    {
+      "id": "link_vhal_to_vss_grpc",
+      "source": "remote_vhal_host",
+      "target": "aaos_vss_consumer",
+      "protocol_id": "grpc_vss",
+      "bandwidth_bps": 1000000000,
+      "base_delay_us": 80.0,
+      "jitter_us": 20.0,
+      "loss_rate": 0.0,
+      "profile_name": "AaosVhalCarService"
+    }
+  ],
+  "traffic": {
+    "period_us": 10000,
+    "message_count": 20,
+    "payload_bytes": 128,
+    "continuous_interval_ms": 180,
+    "seed": 405,
+    "clock_strategy": "virtual",
+    "enable_vsomeip_hop": false
+  },
+  "thresholds": {
+    "max_p99_us": 500000.0,
+    "max_loss_rate": 0.05
+  }
+}

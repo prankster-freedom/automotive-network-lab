@@ -56,6 +56,8 @@ function auditProtocols() {
     'sovd_xcp',
     'secoc_pqc',
     'vss_mqtt_uprotocol',
+    'grpc_vss',
+    'vhal',
   ];
   for (const u of expectedUnits) {
     if (!units.includes(u)) {

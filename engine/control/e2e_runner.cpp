@@ -7,6 +7,8 @@
 #include <random>
 
 #include "adapters/can_uds_doip/can_uds_doip_adapters.hpp"
+#include "adapters/grpc_vhal/grpc_vss_adapter.hpp"
+#include "adapters/grpc_vhal/vhal_adapter.hpp"
 #include "adapters/sec_v2c/bus_slot_models.hpp"
 #include "adapters/sec_v2c/http3_quic_adapter.hpp"
 #include "adapters/sec_v2c/secoc_pqc_crypto.hpp"
@@ -540,6 +542,163 @@ bool ExecuteC2VssMqttSlice(const ScenarioDefinition& scenario, const RuntimeImpa
   return true;
 }
 
+bool ExecuteB2CanFdVhalGrpcSlice(const ScenarioDefinition& scenario,
+                                 const RuntimeImpairmentConfig& imp,
+                                 anl::platform::PlatformPipeline& pipeline, std::mt19937_64& rng,
+                                 uint32_t event_count, uint64_t& seq_counter,
+                                 std::vector<anl::core::TraceTimestamps>& out_traces,
+                                 std::string& out_error) {
+  anl::adapters::grpc_vhal::VhalTransportMode vhal_mode =
+      anl::adapters::grpc_vhal::VhalTransportMode::kRemoteGrpc;
+  anl::adapters::grpc_vhal::GrpcVssMode grpc_mode =
+      anl::adapters::grpc_vhal::GrpcVssMode::kServerStream;
+  bool has_grpc_vss_node = false;
+  for (const auto& node : scenario.nodes) {
+    if (node.protocol_id == "vhal" && !node.transport_mode.empty()) {
+      vhal_mode = anl::adapters::grpc_vhal::VhalAdapter::ParseMode(node.transport_mode);
+    } else if (node.protocol_id == "grpc_vss") {
+      has_grpc_vss_node = true;
+      if (!node.transport_mode.empty()) {
+        grpc_mode = anl::adapters::grpc_vhal::GrpcVssAdapter::ParseMode(node.transport_mode);
+      }
+    }
+  }
+
+  anl::adapters::grpc_vhal::VhalAdapter vhal;
+  anl::adapters::grpc_vhal::VhalRunConfig vcfg;
+  vcfg.transport_mode = vhal_mode;
+  vcfg.scenario_mode = "normal";
+  vcfg.requested_sample_rate_hz = 100.0f;
+  vcfg.event_count = std::clamp<uint32_t>(event_count, 4, 64);
+  vcfg.profile_name = scenario.profile_name;
+  vcfg.seed = scenario.traffic.seed;
+  const auto vres = vhal.RunVhalScenario(vcfg);
+  if (!vres.ok || !vres.connected) {
+    out_error = "B-2 Remote VHAL 疎通失敗: " + vres.error;
+    return false;
+  }
+
+  double link_delay_us = 0.0;
+  double link_jitter_us = 0.0;
+  double link_loss = 0.0;
+  ComputeLinkBaselineImpairment(scenario, link_delay_us, link_jitter_us, link_loss);
+  const double eff_loss = std::clamp(std::max(link_loss, imp.loss_rate), 0.0, 1.0);
+  const double total_jitter = std::max(0.0, link_jitter_us + imp.jitter_us);
+  std::uniform_real_distribution<double> u01(0.0, 1.0);
+
+  // VhalAdapter 側で PlatformPipeline (Stage B 無効)
+  // 適用済みのため、二重適用せず動的障害のみ反映する。
+  for (auto ts : vres.traces) {
+    ++seq_counter;
+    ts.trace_id = seq_counter;
+    ts.msg_seq_id = seq_counter;
+    if (eff_loss > 0.0 && u01(rng) < eff_loss) {
+      ts.dropped = true;
+      ts.FillRemainingFrom(ts.t0_proto_tx_ns);
+      out_traces.push_back(ts);
+      continue;
+    }
+    const double jitter_sample = (total_jitter > 0.0) ? (u01(rng) * total_jitter) : 0.0;
+    const uint64_t extra_ns = static_cast<uint64_t>(
+        std::max(0.0, link_delay_us + imp.extra_delay_us + jitter_sample) * 1000.0);
+    ts.t1_bus_rx_ns += extra_ns;
+    ts.t2_hal_ingress_ns += extra_ns;
+    ts.t3_ipc_ready_ns += extra_ns;
+    ts.t4_ipc_delivered_ns += extra_ns;
+    ts.t5_app_callback_ns += extra_ns;
+    ts.FillRemainingFrom(ts.t0_proto_tx_ns);
+    out_traces.push_back(ts);
+  }
+
+  if (has_grpc_vss_node) {
+    anl::adapters::grpc_vhal::GrpcVssAdapter grpc_adapter;
+    anl::adapters::grpc_vhal::GrpcVssRunConfig gcfg;
+    gcfg.mode = grpc_mode;
+    gcfg.message_count = std::clamp<uint32_t>(event_count / 2, 1, 16);
+    gcfg.payload_bytes = scenario.traffic.payload_bytes;
+    const auto gres = grpc_adapter.RunLoopbackExchange(gcfg);
+    if (!gres.ok || !gres.connected) {
+      out_error = "B-2 VSS gRPC 疎通失敗: " + gres.error;
+      return false;
+    }
+    const uint64_t period_ns = static_cast<uint64_t>(scenario.traffic.period_us) * 1000ULL;
+    uint64_t vclock_ns = 1'000'000ULL + seq_counter * period_ns;
+    for (auto ts : gres.traces) {
+      ++seq_counter;
+      const uint64_t measured_wire_ns =
+          (ts.t1_bus_rx_ns >= ts.t0_proto_tx_ns) ? (ts.t1_bus_rx_ns - ts.t0_proto_tx_ns) : 0ULL;
+      ts.trace_id = seq_counter;
+      ts.msg_seq_id = seq_counter;
+      ts.signal_id = 0xB200ULL + seq_counter;
+      ts.t0_proto_tx_ns = vclock_ns;
+      ts.t1_bus_rx_ns = vclock_ns + measured_wire_ns;
+      ts.t2_hal_ingress_ns = 0;
+      ts.t3_ipc_ready_ns = 0;
+      ts.t4_ipc_delivered_ns = 0;
+      ts.t5_app_callback_ns = 0;
+      ApplyDynamicFaultAndProfile(ts, ts.t1_bus_rx_ns, scenario, imp, pipeline, rng, out_traces);
+      vclock_ns += period_ns;
+    }
+  }
+  return true;
+}
+
+bool ExecuteC2VssGrpcMqttSlice(const ScenarioDefinition& scenario,
+                               const RuntimeImpairmentConfig& imp,
+                               anl::platform::PlatformPipeline& pipeline, std::mt19937_64& rng,
+                               uint32_t msg_count, uint64_t& seq_counter,
+                               std::vector<anl::core::TraceTimestamps>& out_traces,
+                               std::string& out_error) {
+  anl::adapters::grpc_vhal::GrpcVssMode grpc_mode =
+      anl::adapters::grpc_vhal::GrpcVssMode::kServerStream;
+  bool has_mqtt_node = false;
+  for (const auto& node : scenario.nodes) {
+    if (node.protocol_id == "grpc_vss" && !node.transport_mode.empty()) {
+      grpc_mode = anl::adapters::grpc_vhal::GrpcVssAdapter::ParseMode(node.transport_mode);
+    } else if (node.protocol_id == "vss_mqtt") {
+      has_mqtt_node = true;
+    }
+  }
+
+  anl::adapters::grpc_vhal::GrpcVssAdapter grpc_adapter;
+  anl::adapters::grpc_vhal::GrpcVssRunConfig gcfg;
+  gcfg.mode = grpc_mode;
+  gcfg.message_count = std::max<uint32_t>(1, msg_count);
+  gcfg.payload_bytes = scenario.traffic.payload_bytes;
+  const auto gres = grpc_adapter.RunLoopbackExchange(gcfg);
+  if (!gres.ok || !gres.connected) {
+    out_error = "C-2 VSS gRPC 疎通失敗: " + gres.error;
+    return false;
+  }
+
+  const uint64_t period_ns = static_cast<uint64_t>(scenario.traffic.period_us) * 1000ULL;
+  uint64_t vclock_ns = 1'000'000ULL + seq_counter * period_ns;
+  for (auto ts : gres.traces) {
+    ++seq_counter;
+    const uint64_t measured_wire_ns =
+        (ts.t1_bus_rx_ns >= ts.t0_proto_tx_ns) ? (ts.t1_bus_rx_ns - ts.t0_proto_tx_ns) : 0ULL;
+    // 実時間 gRPC 計測値を仮想時刻軸へ写像し、後段 MQTT 5.0 経路と同一タイムラインに揃える。
+    ts.trace_id = seq_counter;
+    ts.msg_seq_id = seq_counter;
+    ts.signal_id = 0xC200ULL + seq_counter;
+    ts.t0_proto_tx_ns = vclock_ns;
+    ts.t1_bus_rx_ns = vclock_ns + measured_wire_ns;
+    ts.t2_hal_ingress_ns = 0;
+    ts.t3_ipc_ready_ns = 0;
+    ts.t4_ipc_delivered_ns = 0;
+    ts.t5_app_callback_ns = 0;
+    ApplyDynamicFaultAndProfile(ts, ts.t1_bus_rx_ns, scenario, imp, pipeline, rng, out_traces);
+    vclock_ns += period_ns;
+  }
+
+  if (has_mqtt_node) {
+    const uint32_t mqtt_count = std::clamp<uint32_t>(msg_count / 2, 1, 8);
+    return ExecuteC2VssMqttSlice(scenario, imp, pipeline, rng, mqtt_count, seq_counter, out_traces,
+                                 out_error);
+  }
+  return true;
+}
+
 void EnsurePlaceholderPcapIfMissing(const std::string& out_dir) {
   namespace fs = std::filesystem;
   const fs::path pcap_path = fs::path(out_dir) / "capture.pcapng";
@@ -641,6 +800,9 @@ E2ERunResult E2EScenarioRunner::RunBatch(const ScenarioDefinition& scenario,
     ok = ExecuteB2QnxVsAaosSlice(
         scenario, initial_impairment, pipeline, rng, scenario.traffic.message_count, seq_counter,
         (std::filesystem::path(output_dir) / "capture.pcapng").string(), traces, err);
+  } else if (scenario.topology_kind == "b2_canfd_vhal_grpc_aaos") {
+    ok = ExecuteB2CanFdVhalGrpcSlice(scenario, initial_impairment, pipeline, rng,
+                                     scenario.traffic.message_count, seq_counter, traces, err);
   } else if (scenario.topology_kind == "c1_h3_vs_tcp_sovd_pqc_diag") {
     ok = ExecuteC1H3SovdPqcSlice(scenario, initial_impairment, pipeline, rng,
                                  scenario.traffic.message_count, seq_counter, output_dir, traces,
@@ -648,6 +810,9 @@ E2ERunResult E2EScenarioRunner::RunBatch(const ScenarioDefinition& scenario,
   } else if (scenario.topology_kind == "c2_vss_uprotocol_mqtt_v2c") {
     ok = ExecuteC2VssMqttSlice(scenario, initial_impairment, pipeline, rng,
                                scenario.traffic.message_count, seq_counter, traces, err);
+  } else if (scenario.topology_kind == "c2_vss_grpc_mqtt_v2c") {
+    ok = ExecuteC2VssGrpcMqttSlice(scenario, initial_impairment, pipeline, rng,
+                                   scenario.traffic.message_count, seq_counter, traces, err);
   } else {
     err = "未対応の topology_kind: " + scenario.topology_kind;
   }
@@ -803,12 +968,18 @@ void ActiveRunSession::WorkerLoop(TelemetryCallback on_telemetry) {
           (cycle == 0) ? (std::filesystem::path(output_dir_) / "capture.pcapng").string() : "";
       ok = ExecuteB2QnxVsAaosSlice(scenario_, cur_imp, pipeline, rng, 8, seq_counter, pcap_path,
                                    batch_traces, err);
+    } else if (scenario_.topology_kind == "b2_canfd_vhal_grpc_aaos") {
+      ok = ExecuteB2CanFdVhalGrpcSlice(scenario_, cur_imp, pipeline, rng, 8, seq_counter,
+                                       batch_traces, err);
     } else if (scenario_.topology_kind == "c1_h3_vs_tcp_sovd_pqc_diag") {
       ok = ExecuteC1H3SovdPqcSlice(scenario_, cur_imp, pipeline, rng, 2, seq_counter,
                                    (cycle == 0) ? output_dir_ : "", batch_traces, err);
     } else if (scenario_.topology_kind == "c2_vss_uprotocol_mqtt_v2c") {
       ok = ExecuteC2VssMqttSlice(scenario_, cur_imp, pipeline, rng, 4, seq_counter, batch_traces,
                                  err);
+    } else if (scenario_.topology_kind == "c2_vss_grpc_mqtt_v2c") {
+      ok = ExecuteC2VssGrpcMqttSlice(scenario_, cur_imp, pipeline, rng, 4, seq_counter,
+                                     batch_traces, err);
     } else {
       ok = ExecuteDoipUdsSlice(scenario_, cur_imp, pipeline, rng, 2, seq_counter,
                                (cycle == 0) ? output_dir_ : "", batch_traces, err);

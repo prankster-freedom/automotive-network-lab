@@ -15,8 +15,9 @@ namespace {
 bool IsValidTopologyKind(std::string_view kind) noexcept {
   return kind == "canfd_zcu_1722_someip" || kind == "doip_uds_docan" ||
          kind == "a2_ctrl_xcp_can_contention" || kind == "b1_adasis_someip_dds_zenoh" ||
-         kind == "b2_qnx_meter_vs_hv_aaos_ivi" || kind == "c1_h3_vs_tcp_sovd_pqc_diag" ||
-         kind == "c2_vss_uprotocol_mqtt_v2c";
+         kind == "b2_qnx_meter_vs_hv_aaos_ivi" || kind == "b2_canfd_vhal_grpc_aaos" ||
+         kind == "c1_h3_vs_tcp_sovd_pqc_diag" || kind == "c2_vss_uprotocol_mqtt_v2c" ||
+         kind == "c2_vss_grpc_mqtt_v2c";
 }
 
 bool IsValidNodeRole(std::string_view role) noexcept {

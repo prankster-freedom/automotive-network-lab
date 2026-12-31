@@ -6,8 +6,14 @@
 #include <vector>
 
 #include "adapters/can_uds_doip/can_uds_doip_adapters.hpp"
+#include "adapters/grpc_vhal/grpc_vss_adapter.hpp"
+#include "adapters/grpc_vhal/register_grpc_vhal_adapters.hpp"
+#include "adapters/grpc_vhal/vhal_adapter.hpp"
+#include "adapters/sec_v2c/register_tier3_adapters.hpp"
+#include "adapters/soa_diag_xcp/register_tier2_adapters.hpp"
 #include "adapters/someip_avtp/open1722_udp_adapter.hpp"
 #include "adapters/someip_avtp/vsomeip_adapter.hpp"
+#include "anl_version.hpp"
 #include "core/clock_strategy.hpp"
 #include "gateway/protocol_adapter.hpp"
 #include "gateway/protocol_adapter_registry.hpp"
@@ -17,8 +23,8 @@
 namespace {
 
 void PrintUsage() {
-  std::cout << "使い方: anl_proto_runner [--config <yaml|json>] [--protocol <id>] "
-               "[--mode <mode>] [--scenario <normal|...>] [--payload-bytes <n>] "
+  std::cout << "使い方: anl_proto_runner [--version] [--config <yaml|json>] [--protocol <id>] "
+               "[--mode <mode>] [--scenario|--scenario-mode <normal|...>] [--payload-bytes <n>] "
                "[--count <n>] [--out-dir <dir>]\n";
 }
 
@@ -32,6 +38,9 @@ bool ParseArgs(int argc, char* argv[], anl::gateway::AdapterNodeConfig& cfg) {
     if (arg == "--help" || arg == "-h") {
       PrintUsage();
       std::exit(0);
+    } else if (arg == "--version" || arg == "-V") {
+      std::cout << "anl_proto_runner " << kAnlVersionString << "\n";
+      std::exit(0);
     } else if (arg == "--config") {
       std::string err;
       if (!anl::gateway::LoadAdapterNodeConfigFile(next(), cfg, &err)) {
@@ -42,7 +51,7 @@ bool ParseArgs(int argc, char* argv[], anl::gateway::AdapterNodeConfig& cfg) {
       cfg.protocol_id = next();
     } else if (arg == "--mode") {
       cfg.transport_mode = next();
-    } else if (arg == "--scenario") {
+    } else if (arg == "--scenario" || arg == "--scenario-mode") {
       cfg.scenario_mode = next();
     } else if (arg == "--payload-bytes") {
       cfg.payload_bytes = static_cast<uint32_t>(std::stoul(next()));
@@ -207,12 +216,63 @@ int RunSomeip(const anl::gateway::AdapterNodeConfig& cfg) {
   return 0;
 }
 
+int RunGrpcVss(const anl::gateway::AdapterNodeConfig& cfg) {
+  anl::adapters::grpc_vhal::GrpcVssAdapter adapter;
+  anl::adapters::grpc_vhal::GrpcVssRunConfig rcfg;
+  rcfg.mode = anl::adapters::grpc_vhal::GrpcVssAdapter::ParseMode(cfg.transport_mode);
+  rcfg.scenario_mode = cfg.scenario_mode;
+  rcfg.message_count = cfg.message_count;
+  rcfg.payload_bytes = cfg.payload_bytes;
+  const auto res = adapter.RunLoopbackExchange(rcfg);
+  ExportResults(cfg, res.traces);
+  std::cout << "gRPC VSS 完了: mode=" << cfg.transport_mode << " scenario=" << cfg.scenario_mode
+            << " ok=" << res.ok << " status=" << res.grpc_status_code
+            << " rx=" << res.received_count << "/" << rcfg.message_count
+            << " matched=" << res.payload_matched << "\n";
+  if (!res.ok) {
+    std::cerr << "gRPC VSS エラー: " << res.error << "\n";
+    return 1;
+  }
+  return 0;
+}
+
+int RunVhal(const anl::gateway::AdapterNodeConfig& cfg) {
+  anl::adapters::grpc_vhal::VhalAdapter adapter;
+  anl::adapters::grpc_vhal::VhalRunConfig rcfg;
+  rcfg.transport_mode = anl::adapters::grpc_vhal::VhalAdapter::ParseMode(cfg.transport_mode);
+  rcfg.scenario_mode = cfg.scenario_mode;
+  rcfg.event_count = cfg.message_count;
+  rcfg.large_payload_bytes = std::max<uint32_t>(cfg.payload_bytes, 4096);
+  rcfg.profile_name = cfg.profile_name;
+  const auto it_rate = cfg.extra_params.find("sample_rate_hz");
+  if (it_rate != cfg.extra_params.end()) {
+    rcfg.requested_sample_rate_hz = std::stof(it_rate->second);
+  }
+  const auto res = adapter.RunVhalScenario(rcfg);
+  ExportResults(cfg, res.traces);
+  std::cout << "AAOS vHAL 完了: mode=" << cfg.transport_mode << " scenario=" << cfg.scenario_mode
+            << " ok=" << res.ok << " configs=" << res.config_count
+            << " injected=" << res.injected_count << " delivered=" << res.delivered_count
+            << " vur_filtered=" << res.vur_filtered_count
+            << " rate_limited=" << res.rate_limited_count
+            << " shm_large=" << res.shm_large_parcelable_count
+            << " status=" << static_cast<unsigned>(res.last_status) << "\n";
+  if (!res.ok) {
+    std::cerr << "AAOS vHAL エラー: " << res.error << "\n";
+    return 1;
+  }
+  return 0;
+}
+
 }  // namespace
 
 int main(int argc, char* argv[]) {
   auto& reg = anl::gateway::ProtocolAdapterRegistry::Global();
   anl::adapters::can_uds_doip::RegisterCanUdsDoipAdapters(reg);
   anl::adapters::someip_avtp::RegisterSomeipAvtpAdapters(reg);
+  anl::adapters::soa_diag_xcp::RegisterSoaDiagXcpAdapters(reg);
+  anl::adapters::sec_v2c::RegisterSecV2cAdapters(reg);
+  anl::adapters::grpc_vhal::RegisterGrpcVhalAdapters(reg);
 
   anl::gateway::AdapterNodeConfig cfg;
   if (!ParseArgs(argc, argv, cfg)) {
@@ -234,6 +294,12 @@ int main(int argc, char* argv[]) {
   }
   if (cfg.protocol_id == "someip" || cfg.protocol_id == "someip_avtp") {
     return RunSomeip(cfg);
+  }
+  if (cfg.protocol_id == "grpc_vss") {
+    return RunGrpcVss(cfg);
+  }
+  if (cfg.protocol_id == "vhal") {
+    return RunVhal(cfg);
   }
   std::cerr << "未対応プロトコル ID: " << cfg.protocol_id << "\n";
   return 2;

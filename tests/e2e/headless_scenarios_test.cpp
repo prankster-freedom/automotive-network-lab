@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <string>
@@ -259,6 +260,93 @@ TEST(HeadlessE2ETest, C2VssUprotocolMqttV2cEndToEnd) {
     EXPECT_TRUE(a.exists) << a.name;
     EXPECT_GT(a.size_bytes, 0U) << a.name;
   }
+}
+
+TEST(HeadlessE2ETest, B2CanFdRemoteVhalGrpcAaosEndToEnd) {
+  ScopedOutDir out_guard("b2_canfd_vhal_grpc_aaos");
+  const auto& out_root = out_guard.path;
+
+  anl::control::ScenarioDefinition remote_scen;
+  std::string err;
+  ASSERT_TRUE(anl::control::LoadScenarioFile(
+      SourcePath("scenarios/topologies/b2_canfd_vhal_grpc_aaos.json"), remote_scen, &err))
+      << err;
+  remote_scen.traffic.message_count = 16;
+
+  const auto remote_res = anl::control::E2EScenarioRunner::RunBatch(
+      remote_scen, (out_root / "remote_grpc").string(), "e2e-b2-vhal-remote");
+  EXPECT_EQ(remote_res.status, "completed") << remote_res.failure_reason;
+  EXPECT_TRUE(remote_res.passed_thresholds) << remote_res.failure_reason;
+  EXPECT_GE(remote_res.snapshot.sample_count, 8U);
+  for (const auto& a : remote_res.artifacts) {
+    EXPECT_TRUE(a.exists) << a.name;
+    EXPECT_GT(a.size_bytes, 0U) << a.name;
+  }
+
+  auto inproc_scen = remote_scen;
+  for (auto& n : inproc_scen.nodes) {
+    if (n.protocol_id == "vhal") n.transport_mode = "inproc_aidl";
+  }
+  const auto inproc_res = anl::control::E2EScenarioRunner::RunBatch(
+      inproc_scen, (out_root / "inproc_aidl").string(), "e2e-b2-vhal-inproc");
+  EXPECT_EQ(inproc_res.status, "completed") << inproc_res.failure_reason;
+  EXPECT_GE(inproc_res.snapshot.sample_count, 8U);
+
+  const auto diff = anl::control::ComputeMetricsDiff(inproc_res.snapshot, remote_res.snapshot);
+  EXPECT_EQ(diff.baseline_run_id, "e2e-b2-vhal-inproc");
+  EXPECT_EQ(diff.candidate_run_id, "e2e-b2-vhal-remote");
+  EXPECT_FALSE(anl::control::SerializeMetricsDiffJson(diff).empty());
+}
+
+TEST(HeadlessE2ETest, C2VssGrpcVsMqttDirectComparison) {
+  ScopedOutDir out_guard("c2_vss_grpc_mqtt_v2c");
+  const auto& out_root = out_guard.path;
+
+  anl::control::ScenarioDefinition combined_scen;
+  std::string err;
+  ASSERT_TRUE(anl::control::LoadScenarioFile(
+      SourcePath("scenarios/topologies/c2_vss_grpc_mqtt_v2c.json"), combined_scen, &err))
+      << err;
+  combined_scen.traffic.message_count = 8;
+
+  const auto comb_res = anl::control::E2EScenarioRunner::RunBatch(
+      combined_scen, (out_root / "combined").string(), "e2e-c2-grpc-mqtt");
+  EXPECT_EQ(comb_res.status, "completed") << comb_res.failure_reason;
+  EXPECT_TRUE(comb_res.passed_thresholds) << comb_res.failure_reason;
+  EXPECT_GE(comb_res.snapshot.sample_count, 8U);
+  for (const auto& a : comb_res.artifacts) {
+    EXPECT_TRUE(a.exists) << a.name;
+    EXPECT_GT(a.size_bytes, 0U) << a.name;
+  }
+
+  // grpc_vss 単体と MQTT 5.0 単体の直接比較も確認する
+  auto grpc_only = combined_scen;
+  grpc_only.nodes.erase(std::remove_if(grpc_only.nodes.begin(), grpc_only.nodes.end(),
+                                       [](const auto& n) { return n.protocol_id == "vss_mqtt"; }),
+                        grpc_only.nodes.end());
+  grpc_only.nodes.push_back({"grpc_client", "server", "grpc_vss", "server_stream", "127.0.0.1", 0});
+  grpc_only.links = {
+      {"link_grpc_only", "vss_grpc_databroker", "grpc_client", "grpc_vss", 1000000000, 50.0, 10.0,
+       0.0, "NativeBaseline"},
+  };
+  const auto grpc_res = anl::control::E2EScenarioRunner::RunBatch(
+      grpc_only, (out_root / "grpc_only").string(), "e2e-c2-grpc-only");
+  EXPECT_EQ(grpc_res.status, "completed") << grpc_res.failure_reason;
+  EXPECT_GE(grpc_res.snapshot.sample_count, 8U);
+
+  anl::control::ScenarioDefinition mqtt_scen;
+  ASSERT_TRUE(anl::control::LoadScenarioFile(
+      SourcePath("scenarios/topologies/c2_vss_uprotocol_mqtt_v2c.json"), mqtt_scen, &err))
+      << err;
+  mqtt_scen.traffic.message_count = 8;
+  const auto mqtt_res = anl::control::E2EScenarioRunner::RunBatch(
+      mqtt_scen, (out_root / "mqtt_only").string(), "e2e-c2-mqtt-only");
+  EXPECT_EQ(mqtt_res.status, "completed") << mqtt_res.failure_reason;
+
+  const auto diff = anl::control::ComputeMetricsDiff(grpc_res.snapshot, mqtt_res.snapshot);
+  EXPECT_EQ(diff.baseline_run_id, "e2e-c2-grpc-only");
+  EXPECT_EQ(diff.candidate_run_id, "e2e-c2-mqtt-only");
+  EXPECT_FALSE(anl::control::SerializeMetricsDiffJson(diff).empty());
 }
 
 }  // namespace
