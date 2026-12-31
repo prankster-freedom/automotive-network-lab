@@ -1,6 +1,14 @@
 {
   "version": 1,
   "branches": {
+    "feature/x64_target": [
+      {
+        "user": "prankster-freedom",
+        "host": "pc-591cf4",
+        "worktree": "wt-feature-x64_target",
+        "since": "2026-12-31T06:06:10.240Z"
+      }
+    ],
     "main": [
       {
         "user": "prankster-freedom",
