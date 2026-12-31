@@ -1,0 +1,10 @@
+# Fast DDS / Eclipse Zenoh 単体設定例（FR-003）
+node_id: adasis_provider
+protocol_id: fastdds
+transport_mode: dds_reliable
+scenario_mode: normal
+period_us: 10000
+message_count: 24
+payload_bytes: 1024
+local_ip: 127.0.0.1
+profile_name: NativeBaseline
