@@ -1,0 +1,266 @@
+{
+  "scenariosLoaded": [
+    "a2_ctrl_xcp_can_contention",
+    "b1_adasis_someip_dds_zenoh",
+    "b2_qnx_meter_vs_hv_aaos_ivi",
+    "c1_h3_vs_tcp_sovd_pqc_diag",
+    "c2_vss_uprotocol_mqtt_v2c",
+    "canfd_zcu_1722_someip",
+    "doip_uds_docan"
+  ],
+  "layouts": [
+    {
+      "label": "01-disconnected-light-1440",
+      "viewport": {
+        "w": 1440,
+        "h": 900
+      },
+      "docOverflow": 0,
+      "bodyBg": "rgb(238, 241, 246)",
+      "bodyColor": "rgb(17, 24, 39)",
+      "colorScheme": "light dark",
+      "metaScheme": "light dark",
+      "selectStyle": {
+        "bg": "rgb(245, 247, 251)",
+        "color": "rgb(17, 24, 39)"
+      },
+      "svgIssues": [],
+      "cellOverflows": [],
+      "singlePointPolylines": []
+    },
+    {
+      "label": "02-idle-connected-light-1440",
+      "viewport": {
+        "w": 1440,
+        "h": 900
+      },
+      "docOverflow": 0,
+      "bodyBg": "rgb(238, 241, 246)",
+      "bodyColor": "rgb(17, 24, 39)",
+      "colorScheme": "light dark",
+      "metaScheme": "light dark",
+      "selectStyle": {
+        "bg": "rgb(245, 247, 251)",
+        "color": "rgb(17, 24, 39)"
+      },
+      "svgIssues": [],
+      "cellOverflows": [],
+      "singlePointPolylines": []
+    },
+    {
+      "label": "03-scenario-c1-selected-light-1440",
+      "viewport": {
+        "w": 1440,
+        "h": 900
+      },
+      "docOverflow": 0,
+      "bodyBg": "rgb(238, 241, 246)",
+      "bodyColor": "rgb(17, 24, 39)",
+      "colorScheme": "light dark",
+      "metaScheme": "light dark",
+      "selectStyle": {
+        "bg": "rgb(245, 247, 251)",
+        "color": "rgb(17, 24, 39)"
+      },
+      "svgIssues": [],
+      "cellOverflows": [],
+      "singlePointPolylines": []
+    },
+    {
+      "label": "04-running-single-point-light-1440",
+      "viewport": {
+        "w": 1440,
+        "h": 900
+      },
+      "docOverflow": 0,
+      "bodyBg": "rgb(238, 241, 246)",
+      "bodyColor": "rgb(17, 24, 39)",
+      "colorScheme": "light dark",
+      "metaScheme": "light dark",
+      "selectStyle": {
+        "bg": "rgb(245, 247, 251)",
+        "color": "rgb(17, 24, 39)"
+      },
+      "svgIssues": [],
+      "cellOverflows": [],
+      "singlePointPolylines": []
+    },
+    {
+      "label": "05-running-multi-point-light-1440",
+      "viewport": {
+        "w": 1440,
+        "h": 900
+      },
+      "docOverflow": 0,
+      "bodyBg": "rgb(238, 241, 246)",
+      "bodyColor": "rgb(17, 24, 39)",
+      "colorScheme": "light dark",
+      "metaScheme": "light dark",
+      "selectStyle": {
+        "bg": "rgb(245, 247, 251)",
+        "color": "rgb(17, 24, 39)"
+      },
+      "svgIssues": [],
+      "cellOverflows": [],
+      "singlePointPolylines": []
+    },
+    {
+      "label": "06-stopped-artifacts-light-1440",
+      "viewport": {
+        "w": 1440,
+        "h": 900
+      },
+      "docOverflow": 0,
+      "bodyBg": "rgb(238, 241, 246)",
+      "bodyColor": "rgb(17, 24, 39)",
+      "colorScheme": "light dark",
+      "metaScheme": "light dark",
+      "selectStyle": {
+        "bg": "rgb(245, 247, 251)",
+        "color": "rgb(17, 24, 39)"
+      },
+      "svgIssues": [],
+      "cellOverflows": [],
+      "singlePointPolylines": []
+    },
+    {
+      "label": "07-compare-light-1440",
+      "viewport": {
+        "w": 1440,
+        "h": 900
+      },
+      "docOverflow": 0,
+      "bodyBg": "rgb(238, 241, 246)",
+      "bodyColor": "rgb(17, 24, 39)",
+      "colorScheme": "light dark",
+      "metaScheme": "light dark",
+      "selectStyle": {
+        "bg": "rgb(245, 247, 251)",
+        "color": "rgb(17, 24, 39)"
+      },
+      "svgIssues": [],
+      "cellOverflows": [],
+      "singlePointPolylines": []
+    },
+    {
+      "label": "08-compare-dark-1440",
+      "viewport": {
+        "w": 1440,
+        "h": 900
+      },
+      "docOverflow": 0,
+      "bodyBg": "rgb(11, 16, 26)",
+      "bodyColor": "rgb(241, 245, 249)",
+      "colorScheme": "dark",
+      "metaScheme": "dark",
+      "selectStyle": {
+        "bg": "rgb(28, 39, 59)",
+        "color": "rgb(241, 245, 249)"
+      },
+      "svgIssues": [],
+      "cellOverflows": [],
+      "singlePointPolylines": []
+    },
+    {
+      "label": "09-compare-dark-1024",
+      "viewport": {
+        "w": 1024,
+        "h": 900
+      },
+      "docOverflow": 0,
+      "bodyBg": "rgb(11, 16, 26)",
+      "bodyColor": "rgb(241, 245, 249)",
+      "colorScheme": "dark",
+      "metaScheme": "dark",
+      "selectStyle": {
+        "bg": "rgb(28, 39, 59)",
+        "color": "rgb(241, 245, 249)"
+      },
+      "svgIssues": [],
+      "cellOverflows": [],
+      "singlePointPolylines": []
+    },
+    {
+      "label": "10-compare-dark-900",
+      "viewport": {
+        "w": 900,
+        "h": 900
+      },
+      "docOverflow": 0,
+      "bodyBg": "rgb(11, 16, 26)",
+      "bodyColor": "rgb(241, 245, 249)",
+      "colorScheme": "dark",
+      "metaScheme": "dark",
+      "selectStyle": {
+        "bg": "rgb(28, 39, 59)",
+        "color": "rgb(241, 245, 249)"
+      },
+      "svgIssues": [],
+      "cellOverflows": [],
+      "singlePointPolylines": []
+    },
+    {
+      "label": "11-compare-light-420",
+      "viewport": {
+        "w": 420,
+        "h": 900
+      },
+      "docOverflow": 0,
+      "bodyBg": "rgb(238, 241, 246)",
+      "bodyColor": "rgb(17, 24, 39)",
+      "colorScheme": "light dark",
+      "metaScheme": "light dark",
+      "selectStyle": {
+        "bg": "rgb(245, 247, 251)",
+        "color": "rgb(17, 24, 39)"
+      },
+      "svgIssues": [],
+      "cellOverflows": [],
+      "singlePointPolylines": []
+    },
+    {
+      "label": "12-os-dark-initial-1440",
+      "viewport": {
+        "w": 1440,
+        "h": 900
+      },
+      "docOverflow": 0,
+      "bodyBg": "rgb(11, 16, 26)",
+      "bodyColor": "rgb(241, 245, 249)",
+      "colorScheme": "light dark",
+      "metaScheme": "light dark",
+      "selectStyle": {
+        "bg": "rgb(28, 39, 59)",
+        "color": "rgb(241, 245, 249)"
+      },
+      "svgIssues": [],
+      "cellOverflows": [],
+      "singlePointPolylines": []
+    }
+  ],
+  "behaviorChecks": {
+    "hasReconnectButtonWhenDisconnected": false,
+    "focusBeforeWs": "rng-delay",
+    "focusAfterWs": "",
+    "focusLostOnWsUpdate": true,
+    "delayLabelBeforeInput": "追加遅延\n0.00 ms",
+    "delayLabelAfterInputEvent": "追加遅延\n0.00 ms",
+    "sliderLabelUpdatesDuringDrag": false,
+    "controlsDisabledWhileRunning": {
+      "scenario": false,
+      "profile": false,
+      "clock": false,
+      "seed": false
+    },
+    "stage1AfterUncheck": false,
+    "stage1RevertedByWs": true,
+    "hasCopyPathButton": false,
+    "osDarkInitialButtonLabel": "Light"
+  },
+  "consoleErrors": [
+    {
+      "scene": "disconnected",
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+    }
+  ]
+}
