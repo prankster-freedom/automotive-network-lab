@@ -8,7 +8,7 @@
 
 | プロトコル / 仕様         | 参照規格・基盤                                         | 本リファレンスの実装方式 |
 | :------------------------ | :----------------------------------------------------- | :----------------------- |
-| **gRPC (HTTP/2)**         | gRPC C++ `1.86.1`（`vcpkg` `grpc_vhal` 機能）          | `127.0.0.1:0` 非特権ループバック上の実 HTTP/2 + `InsecureServerCredentials` 通信 |
+| **gRPC (HTTP/2)**         | gRPC C++ `1.86.1`（`vcpkg` `grpc-vhal` 機能）          | `127.0.0.1:0` 非特権ループバック上の実 HTTP/2 + `InsecureServerCredentials` 通信 |
 | **Protocol Buffers**      | Protobuf `7.37.1` (`automotive_vss_vhal.proto`)        | `protobuf::protoc` + `gRPC::grpc_cpp_plugin` による C++ スタブ生成 |
 | **COVESA VSS Databroker** | COVESA VSS 4.x / Eclipse Kuksa.val v2 互換サービス契約 | `VssDatabrokerService`: `PublishValue` / `GetValue` / `SubscribeSignals` / `PushSignalStream` / `Actuate` |
 
@@ -117,7 +117,7 @@ package "anl_adapter_grpc_vhal" as GrpcPkg {
   component "anl_proto_grpc_vhal_gen" as ProtoGen
 }
 
-package "External OSS (vcpkg grpc_vhal)" as OssPkg {
+package "External OSS (vcpkg grpc-vhal)" as OssPkg {
   component "gRPC C++ 1.86.1 (Apache-2.0)" as GrpcLib
   component "Protobuf 7.37.1 (BSD-3)" as ProtoLib
 }

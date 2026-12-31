@@ -288,7 +288,7 @@ sequenceDiagram
   - `SecOC`（＋`CANsec` L2 オーバーヘッド模擬）＆ `TLS 1.3 + PQC`: **`OpenSSL 3.5.10` LTS** でクリーンルーム自前実装（`open-secoc-lab` はライセンス不在のため流用禁止）。`X25519MLKEM768` と `ML-DSA-44`（2,420 B）を切替評価する。
   - `HTTP/3 (QUIC)`: `ngtcp2 1.27.1`（`openssl` feature）＋ `nghttp3 1.20.0`（任意比較に `msquic 2.4.8`）。
   - `VSS` + `uProtocol` + `MQTT 5.0`: `paho-mqttpp3 1.7.0`（vcpkg）＋内蔵ローカル MQTT 5.0 ループバックブローカー（外部 `mosquitto.exe` は非同梱・`NFR-007`）上で `UUri`/`UMessage` 封入を実装。
-  - `gRPC`（`grpc_vss`）+ `AAOS Vehicle HAL`（`vhal`）: **`grpc 1.86.1` / `protobuf 7.37.1`**（vcpkg `grpc_vhal` feature、`protobuf::protoc` + `gRPC::grpc_cpp_plugin`）による COVESA VSS / Kuksa.val v2 互換 gRPC Databroker（Unary / Server-Stream / Client-Stream、異常系 `DEADLINE_EXCEEDED`・`PERMISSION_DENIED`・`UNAVAILABLE`）および AOSP Virtualized AAOS (Trout) Remote Vehicle HAL / IN-PROC AIDL 模擬（代表 7 プロパティ、1〜100 Hz クランプ、VUR、`>= 4096 B` `LargeParcelable`、Stage B 二重適用抑止）を実装。
+  - `gRPC`（`grpc_vss`）+ `AAOS Vehicle HAL`（`vhal`）: **`grpc 1.86.1` / `protobuf 7.37.1`**（vcpkg `grpc-vhal` feature、`protobuf::protoc` + `gRPC::grpc_cpp_plugin`）による COVESA VSS / Kuksa.val v2 互換 gRPC Databroker（Unary / Server-Stream / Client-Stream、異常系 `DEADLINE_EXCEEDED`・`PERMISSION_DENIED`・`UNAVAILABLE`）および AOSP Virtualized AAOS (Trout) Remote Vehicle HAL / IN-PROC AIDL 模擬（代表 7 プロパティ、1〜100 Hz クランプ、VUR、`>= 4096 B` `LargeParcelable`、Stage B 二重適用抑止）を実装。
   - `LIN` / `10BASE-T1S PLCA` / `TSN` は論理スロット近似モデル（`bus_slot_models`）として実装。
 - **`ARC-BUILD-001`（`clang-cl` + Ninja + vcpkg `x64-windows`）** [対応: `NFR-002`]
   - `vcvars64.bat` で SDK / STL 環境を読み込んだ上で、`CMakePresets.json` に `CMAKE_C_COMPILER=clang-cl`・`CMAKE_CXX_COMPILER=clang-cl` を指定する（Ninja は `-T ClangCL` 非対応のため）。

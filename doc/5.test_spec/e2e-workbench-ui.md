@@ -20,7 +20,7 @@ tags: ["automotive-network-lab", "テスト仕様", "e2e-workbench-ui"]
 
 ## 前提
 
-- C++ エンジンは Windows x64（`clang-cl` / vcpkg `control`・`tier2`・`security`・`grpc_vhal` features）および GitHub Actions（`windows-latest`）で実行する。
+- C++ エンジンは Windows x64（`clang-cl` / vcpkg `control`・`tier2`・`security`・`grpc-vhal` features）および GitHub Actions（`windows-latest`）で実行する。
 - UI は `Node.js 22/26`・`TypeScript 7.1`・`Vite 8.4`・`Vitest 5.1`・`Playwright 1.66` で実行する。
 - ローカル Windows 端末で未署名 CLI バイナリ（`anl_engine.exe`）が実行制御で拒否される環境でも、コアを静的ライブラリ `anl_control` へ分離しているため GTest L1〜L3 で全経路を検証可能。CI 上では `anl_engine.exe` および `anl_proto_runner.exe` の直接 CLI 実行も併せて検証する。
 
