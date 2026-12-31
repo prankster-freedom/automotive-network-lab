@@ -451,7 +451,7 @@ add_custom_command(
     --proto_path "${CMAKE_CURRENT_SOURCE_DIR}/engine/adapters/grpc_vhal/proto"
     --cpp_out "${ANL_GRPC_VHAL_GEN_DIR}"
     --grpc_out "${ANL_GRPC_VHAL_GEN_DIR}"
-    --plugin=protoc-gen-grpc="$<TARGET_FILE:gRPC::grpc_cpp_plugin>"
+    "--plugin=protoc-gen-grpc=$<TARGET_FILE:gRPC::grpc_cpp_plugin>"
     "${ANL_GRPC_VHAL_PROTO}"
   DEPENDS
     "${ANL_GRPC_VHAL_PROTO}"
