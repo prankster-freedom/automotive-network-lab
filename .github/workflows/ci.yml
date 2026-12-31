@@ -37,7 +37,7 @@ jobs:
           clang-format --dry-run --Werror $files
 
   windows-clang-cl:
-    name: Windows clang-cl Build & L1/L2 Tests
+    name: Windows clang-cl Build & L1/L2/L3 Tests
     runs-on: windows-latest
     timeout-minutes: 30
     env:
@@ -120,18 +120,29 @@ jobs:
 
       - name: L1 単体テスト実行
         shell: pwsh
-        run: ctest --preset windows-clang-cl-release -L L1 --output-on-failure --output-junit build/windows-clang-cl-release/junit-l1.xml
+        run: ctest --preset windows-clang-cl-release -L L1 --output-on-failure --output-junit junit-l1.xml
 
       - name: L2 結合・契約テスト実行
         shell: pwsh
-        run: ctest --preset windows-clang-cl-release -L L2 --output-on-failure --output-junit build/windows-clang-cl-release/junit-l2.xml
+        run: ctest --preset windows-clang-cl-release -L L2 --output-on-failure --output-junit junit-l2.xml
+
+      - name: L3 ヘッドレス E2E テスト実行
+        shell: pwsh
+        run: ctest --preset windows-clang-cl-release -L L3 --output-on-failure --output-junit junit-l3.xml
+
+      - name: anl_engine ヘッドレス CLI スモーク実行
+        shell: pwsh
+        run: |
+          .\build\windows-clang-cl-release\bin\anl_engine.exe validate --scenario scenarios/topologies/canfd_zcu_1722_someip.json
+          .\build\windows-clang-cl-release\bin\anl_engine.exe run --scenario scenarios/topologies/canfd_zcu_1722_someip.json --out-dir work/ci_runs/canfd_zcu
+          .\build\windows-clang-cl-release\bin\anl_engine.exe run --scenario scenarios/topologies/doip_uds_docan.json --out-dir work/ci_runs/doip_uds
 
       - name: Job Summary へテスト結果を出力
         if: always()
         shell: pwsh
         run: |
           $summary = @("## Windows clang-cl テスト結果")
-          foreach ($pair in @(@("L1 Unit", "build/windows-clang-cl-release/junit-l1.xml"), @("L2 Integration", "build/windows-clang-cl-release/junit-l2.xml"))) {
+          foreach ($pair in @(@("L1 Unit", "build/windows-clang-cl-release/junit-l1.xml"), @("L2 Integration", "build/windows-clang-cl-release/junit-l2.xml"), @("L3 Headless E2E", "build/windows-clang-cl-release/junit-l3.xml"))) {
             $label = $pair[0]
             $path = $pair[1]
             if (Test-Path $path) {
@@ -151,3 +162,38 @@ jobs:
           name: windows-clang-cl-junit
           path: build/windows-clang-cl-release/junit-*.xml
           if-no-files-found: warn
+
+  ui-tests:
+    name: UI TypeScript Build, Vitest & Playwright L3
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: リポジトリをチェックアウト
+        uses: actions/checkout@v7
+
+      - name: Node.js 26 LTS をセットアップ
+        uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      - name: 依存関係をインストール
+        working-directory: ui
+        run: npm ci
+
+      - name: L0 型検査・本番ビルド（tsc --noEmit / vite build）
+        working-directory: ui
+        run: npm run build
+
+      - name: L1/L2 単体・契約テスト（Vitest）
+        working-directory: ui
+        run: npm test
+
+      - name: Playwright Chromium を導入
+        working-directory: ui
+        run: npx playwright install --with-deps chromium
+
+      - name: L3 UI E2E スモーク（Playwright）
+        working-directory: ui
+        run: npm run test:e2e
