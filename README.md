@@ -11,7 +11,8 @@ PC 1 台完結で車載ネットワークプロトコルの単体リファレン
   - `engine/gateway`・Tier 1 プロトコル（`can_uds_doip`・`someip_avtp`）・単体実行 CLI `anl_proto_runner`・4 種図解＋Lucivo サイドカー JSON
   - `engine/control`（REST/WS 制御サーバー・宣言的 E2E シナリオ読込・構成差分比較・ヘッドレス CLI `anl_engine`）・最小 E2E 2 シナリオ（`CAN FD → ZCU → 1722/SOME/IP`、`DoIP → UDS/DoCAN`）
   - `ui/`（Node.js 26 LTS + TypeScript + Vite 制御・可視化ワークベンチ MVP）・L0〜L3 自動テスト（C++ L1 13 本・L2 10 本・L3 1 本、UI Vitest 8 本・Playwright L3）
-- **次工程（Phase 5: Tier 2）**: Fast DDS・Eclipse Zenoh・SOVD/SOVD2UDS・XCPlite・標準シナリオ `A-2`/`B-1` 拡張
+- **完了（Phase 5: Tier 2 拡張）**: `engine/adapters/soa_diag_xcp`（`Fast DDS 3.6.3`・`Eclipse Zenoh 1.10.2`・`ASAM SOVD/SOVD2UDS`・`Vector XCPlite V2.5.0`）・4 種図解リファレンス（`protocols/dds_zenoh/`, `protocols/sovd_xcp/`）・標準ベンチマーク `A-2`/`B-1`（C++ L1 14 本・L2 12 本・L3 1 本）
+- **次工程（Phase 6: Tier 3 拡張）**: OpenSSL 3.5 SecOC/PQC・HTTP/3 (QUIC)・gRPC/VSS/MQTT・uProtocol・標準シナリオ `B-2`/`C-1`/`C-2`
 
 ## ビルド・テスト手順（Windows 10/11 x64 初版）
 
@@ -56,6 +57,7 @@ ctest --preset linux-clang-release -L L3 --output-on-failure
 - UI デザイン仕様書（DTP）: [`doc/DTP/README.md`](doc/DTP/README.md)
 - テスト仕様書目次: [`doc/5.test_spec/README.md`](doc/5.test_spec/README.md)
 - Tier 1 単体リファレンス: [`protocols/can_uds_doip/README.md`](protocols/can_uds_doip/README.md) / [`protocols/someip_avtp/README.md`](protocols/someip_avtp/README.md)
+- Tier 2 単体リファレンス: [`protocols/dds_zenoh/README.md`](protocols/dds_zenoh/README.md) / [`protocols/sovd_xcp/README.md`](protocols/sovd_xcp/README.md)
 - リポジトリ固有規約: [`AGENTS.repo.md`](AGENTS.repo.md)
 - 調査統合レポート: [`web-investigation/phase3-synthesis.md`](web-investigation/phase3-synthesis.md)
 
@@ -65,5 +67,6 @@ ctest --preset linux-clang-release -L L3 --output-on-failure
 
 - build: CMake 3.30+ / Ninja / vcpkg（`hdr-histogram`・`glaze`・`gtest`・Boost・`ixwebsocket 13.0.0`・`cpp-httplib 0.73.0`・`Perfetto C SDK v60.0`・`iso14229 0.11.0`・`Open1722 v0.9.8`・`vsomeip 3.8.0`）ビルド骨格と Windows `clang-cl` + Node 26 UI CI を追加
 - feat(engine): コア基盤 4 モジュール、`engine/gateway`、Tier 1 プロトコル 2 単位（`can_uds_doip`・`someip_avtp`）、`engine/control`（REST/WS 制御サーバー・宣言的 E2E シナリオ・差分比較・`anl_engine` CLI）、L1 13 本 / L2 10 本 / L3 1 本のテストを実装
+- feat(engine): Tier 2 アダプタ（`Fast DDS 3.6.3`・`Eclipse Zenoh 1.10.2`・`ASAM SOVD/SOVD2UDS`・`Vector XCPlite V2.5.0`）と標準シナリオ `A-2`/`B-1`、L1/L2/L3 テストを実装
 - feat(ui): Node.js 26 LTS + TypeScript + Vite による Bento Grid ワークベンチ UI（実行制御・動的障害注入・リアルタイム 6 境界グラフ・差分比較・アーティファクト導線・Light/Dark 切替）と Vitest / Playwright テストを実装
 - doc: 要求仕様書・設計書・DTP デザイン仕様書（ラフ・素材台帳含む）・テスト仕様書・リポジトリ固有規約・Tier 1 プロトコル 4 種図解リファレンスを追加

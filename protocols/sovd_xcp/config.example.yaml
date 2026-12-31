@@ -1,0 +1,10 @@
+# ASAM SOVD2UDS / XCP on Ethernet 単体設定例（FR-003）
+node_id: zcu_xcp_slave
+protocol_id: xcp_eth
+transport_mode: xcp_udp
+scenario_mode: normal
+period_us: 1000
+message_count: 32
+payload_bytes: 64
+local_ip: 127.0.0.1
+profile_name: Qnx8IoSockRt
