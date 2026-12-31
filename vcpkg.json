@@ -7,7 +7,23 @@
   "dependencies": [
     "hdr-histogram",
     "glaze",
-    "gtest"
+    "gtest",
+    "boost-algorithm",
+    "boost-array",
+    "boost-asio",
+    "boost-container-hash",
+    "boost-exception",
+    "boost-filesystem",
+    "boost-foreach",
+    "boost-functional",
+    "boost-icl",
+    "boost-property-tree",
+    "boost-system",
+    "boost-utility",
+    {
+      "name": "boost-stacktrace",
+      "platform": "linux"
+    }
   ],
   "features": {
     "control": {

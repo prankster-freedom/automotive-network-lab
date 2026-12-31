@@ -11,6 +11,7 @@ set(CMAKE_C_EXTENSIONS OFF)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 
 option(ANL_BUILD_TESTS "Build L1/L2 test suites" ON)
 
@@ -38,6 +39,7 @@ endfunction()
 find_package(Threads REQUIRED)
 find_package(hdr_histogram CONFIG REQUIRED)
 find_package(glaze CONFIG REQUIRED)
+find_package(Boost CONFIG REQUIRED COMPONENTS filesystem)
 
 set(ANL_HDR_HISTOGRAM_TARGET
   $<IF:$<TARGET_EXISTS:hdr_histogram::hdr_histogram>,hdr_histogram::hdr_histogram,hdr_histogram::hdr_histogram_static>
@@ -71,6 +73,178 @@ if(WIN32)
   target_link_libraries(perfetto_c_sdk PUBLIC ws2_32)
 else()
   target_link_libraries(perfetto_c_sdk PUBLIC Threads::Threads)
+endif()
+
+# ---- 外部 OSS 3 本（Tier 1: iso14229 0.11.0 / Open1722 v0.9.8 / vsomeip 3.8.0） ----
+# iso14229 0.11.0: tarball 内の examples/ symlink を回避するため単一ソースを SHA256 固定取得。
+set(ANL_ISO14229_DIR "${CMAKE_BINARY_DIR}/_deps/iso14229-src")
+file(MAKE_DIRECTORY "${ANL_ISO14229_DIR}")
+if(NOT EXISTS "${ANL_ISO14229_DIR}/iso14229.c")
+  file(DOWNLOAD
+    "https://raw.githubusercontent.com/driftregion/iso14229/0.11.0/iso14229.c"
+    "${ANL_ISO14229_DIR}/iso14229.c"
+    EXPECTED_HASH SHA256=71a29101552f55ada8f0f7d8d242322bdd18fa8e5dedc0308b764ef81b6cc53d
+    TLS_VERIFY ON
+  )
+endif()
+if(NOT EXISTS "${ANL_ISO14229_DIR}/iso14229.h")
+  file(DOWNLOAD
+    "https://raw.githubusercontent.com/driftregion/iso14229/0.11.0/iso14229.h"
+    "${ANL_ISO14229_DIR}/iso14229.h"
+    EXPECTED_HASH SHA256=6becb20f11a976ee6e37eaeeb0658add21a7324b3cb9bc8eefb867d4ae3180ef
+    TLS_VERIFY ON
+  )
+endif()
+# clang-cl では __pragma(pack(pop)) 位置の構文エラーと __builtin_bswap 再定義を回避する。
+if(CMAKE_C_COMPILER_ID STREQUAL "Clang" AND MSVC)
+  file(READ "${ANL_ISO14229_DIR}/iso14229.h" _iso_h)
+  string(REPLACE
+    "#define ISOTP_PACKED_STRUCT(content) __pragma(pack(push, 1)) typedef struct content __pragma(pack(pop))"
+    "#define ISOTP_PACKED_STRUCT(content) typedef struct __attribute__((packed)) content"
+    _iso_h "${_iso_h}"
+  )
+  file(WRITE "${ANL_ISO14229_DIR}/iso14229.h" "${_iso_h}")
+endif()
+add_library(iso14229_c STATIC "${ANL_ISO14229_DIR}/iso14229.c")
+target_compile_features(iso14229_c PUBLIC c_std_17)
+target_include_directories(iso14229_c SYSTEM PUBLIC "${ANL_ISO14229_DIR}")
+target_compile_definitions(iso14229_c PUBLIC UDS_CUSTOM_MILLIS=1 UDS_TP_ISOTP_C=1)
+if(MSVC)
+  target_compile_options(iso14229_c PRIVATE /utf-8 /w)
+else()
+  target_compile_options(iso14229_c PRIVATE -w)
+endif()
+
+# Open1722 v0.9.8: tarball 内 symlink および上流 CMake の Windows 未対応を回避。
+FetchContent_Declare(
+  open1722
+  GIT_REPOSITORY "https://github.com/COVESA/Open1722.git"
+  GIT_TAG "v0.9.8"
+  GIT_SHALLOW TRUE
+  SOURCE_SUBDIR _skip_upstream_cmake_
+)
+FetchContent_MakeAvailable(open1722)
+add_library(open1722_c STATIC
+  "${open1722_SOURCE_DIR}/src/avtp/export/InlineExports.c"
+)
+target_compile_features(open1722_c PUBLIC c_std_17)
+target_include_directories(open1722_c SYSTEM PUBLIC "${open1722_SOURCE_DIR}/include")
+if(MSVC)
+  target_compile_options(open1722_c PRIVATE /utf-8 /w)
+else()
+  target_compile_options(open1722_c PRIVATE -w)
+endif()
+
+# vsomeip 3.8.0: 上流 CMake のカスタムターゲット衝突・警告汚染を避けて直接構築。
+FetchContent_Declare(
+  vsomeip
+  URL "https://github.com/COVESA/vsomeip/archive/refs/tags/3.8.0.tar.gz"
+  URL_HASH SHA256=1eeada559420700e879f217ab3151ed98f29654c48f44b35cf098a464f650545
+  SOURCE_SUBDIR _skip_upstream_cmake_
+)
+FetchContent_MakeAvailable(vsomeip)
+
+set(DEFAULT_CONFIGURATION_FILE "/etc/vsomeip.json")
+set(DEFAULT_CONFIGURATION_FOLDER "/etc/vsomeip")
+set(VSOMEIP_BASE_PATH "/tmp")
+set(VSOMEIP_UNICAST_ADDRESS "127.0.0.1")
+set(VSOMEIP_DIAGNOSIS_ADDRESS "0x01")
+set(VSOMEIP_ROUTING_READY_MESSAGE "SOME/IP routing ready.")
+set(VSOMEIP_INTERNAL_ROUTING_READY_MESSAGE "vSomeIP routing ready.")
+set(VSOMEIP_IPC_PORT_WAIT_TIME 100)
+set(VSOMEIP_IPC_PORT_MAX_WAIT_TIME 10000)
+configure_file(
+  "${vsomeip_SOURCE_DIR}/implementation/configuration/include/internal.hpp.in"
+  "${CMAKE_BINARY_DIR}/vsomeip_conf/internal.hpp"
+  @ONLY
+)
+
+file(GLOB ANL_VSOMEIP_SOURCES
+  "${vsomeip_SOURCE_DIR}/implementation/configuration/src/*.cpp"
+  "${vsomeip_SOURCE_DIR}/implementation/endpoints/src/*.cpp"
+  "${vsomeip_SOURCE_DIR}/implementation/logger/src/*.cpp"
+  "${vsomeip_SOURCE_DIR}/implementation/tracing/src/*.cpp"
+  "${vsomeip_SOURCE_DIR}/implementation/message/src/*.cpp"
+  "${vsomeip_SOURCE_DIR}/implementation/plugin/src/*.cpp"
+  "${vsomeip_SOURCE_DIR}/implementation/protocol/src/*.cpp"
+  "${vsomeip_SOURCE_DIR}/implementation/routing/src/*.cpp"
+  "${vsomeip_SOURCE_DIR}/implementation/runtime/src/*.cpp"
+  "${vsomeip_SOURCE_DIR}/implementation/security/src/*.cpp"
+  "${vsomeip_SOURCE_DIR}/implementation/service_discovery/src/*.cpp"
+  "${vsomeip_SOURCE_DIR}/implementation/utility/src/*.cpp"
+  "${vsomeip_SOURCE_DIR}/implementation/thread_manager/src/*.cpp"
+)
+file(GLOB_RECURSE ANL_VSOMEIP_E2E_SOURCES
+  "${vsomeip_SOURCE_DIR}/implementation/e2e_protection/src/*.cpp"
+)
+list(APPEND ANL_VSOMEIP_SOURCES ${ANL_VSOMEIP_E2E_SOURCES})
+if(WIN32)
+  list(FILTER ANL_VSOMEIP_SOURCES EXCLUDE REGEX ".*uds.*")
+endif()
+list(SORT ANL_VSOMEIP_SOURCES)
+
+add_library(vsomeip3 SHARED ${ANL_VSOMEIP_SOURCES})
+target_compile_features(vsomeip3 PUBLIC cxx_std_20)
+target_include_directories(vsomeip3
+  SYSTEM PUBLIC
+    "${vsomeip_SOURCE_DIR}/interface"
+  PRIVATE
+    "${CMAKE_BINARY_DIR}/vsomeip_conf"
+    "${vsomeip_SOURCE_DIR}/implementation/logger/include"
+)
+target_compile_definitions(vsomeip3
+  PRIVATE
+    VSOMEIP_VERSION="3.8.0"
+    VSOMEIP_GIT_COMMIT="3.8.0@tarball"
+    VSOMEIP_INTERNAL_SUPPRESS_DEPRECATED
+    WITHOUT_SYSTEMD
+)
+if(MSVC)
+  set_target_properties(vsomeip3 PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
+  target_compile_definitions(vsomeip3
+    PRIVATE
+      VSOMEIP_DLL_COMPILATION
+      BOOST_ASIO_DISABLE_IOCP
+      WIN32
+      _WIN32
+      _WIN32_WINNT=0x0A00
+      _CRT_SECURE_NO_WARNINGS
+      _WINSOCK_DEPRECATED_NO_WARNINGS
+  )
+  target_compile_options(vsomeip3 PRIVATE /EHsc /utf-8 /w)
+  target_link_options(vsomeip3 PRIVATE /FORCE:MULTIPLE)
+  target_link_libraries(vsomeip3
+    PRIVATE
+      Boost::filesystem
+      ws2_32
+      iphlpapi
+      bcrypt
+      advapi32
+      Threads::Threads
+  )
+else()
+  set_target_properties(vsomeip3 PROPERTIES POSITION_INDEPENDENT_CODE ON)
+  target_compile_options(vsomeip3 PRIVATE -w -pthread)
+  target_compile_definitions(vsomeip3 PRIVATE _GLIBCXX_USE_NANOSLEEP)
+  target_link_options(vsomeip3
+    PRIVATE
+      "-Wl,-wrap,socket"
+      "-Wl,-wrap,accept"
+      "-Wl,-wrap,open"
+      "-Wl,-wrap,close"
+      "-Wl,-wrap,recvfrom"
+      "-Wl,-wrap,recvmsg"
+      "-Wl,-wrap,sendto"
+      "-Wl,-wrap,sendmsg"
+      "-Wl,-wrap,epoll_wait"
+      "-Wl,-wrap,epoll_pwait"
+  )
+  target_link_libraries(vsomeip3
+    PRIVATE
+      Boost::filesystem
+      Threads::Threads
+      ${CMAKE_DL_LIBS}
+  )
 endif()
 
 # ---- engine/core ----
@@ -138,6 +312,61 @@ target_link_libraries(anl_profiling
 )
 anl_configure_target(anl_profiling)
 
+# ---- engine/gateway ----
+add_library(anl_gateway STATIC
+  engine/gateway/protocol_adapter_registry.cpp
+  engine/gateway/gateway_router.cpp
+)
+target_compile_features(anl_gateway PUBLIC cxx_std_20)
+target_include_directories(anl_gateway PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/engine")
+target_link_libraries(anl_gateway PUBLIC anl_core anl_platform anl_transport anl_profiling)
+anl_configure_target(anl_gateway)
+
+# ---- engine/adapters/can_uds_doip ----
+add_library(anl_adapter_can_uds_doip STATIC
+  engine/adapters/can_uds_doip/doip_codec.cpp
+  engine/adapters/can_uds_doip/uds_isotp_node.cpp
+  engine/adapters/can_uds_doip/can_uds_doip_adapters.cpp
+)
+target_compile_features(anl_adapter_can_uds_doip PUBLIC cxx_std_20)
+target_include_directories(anl_adapter_can_uds_doip PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/engine")
+target_link_libraries(anl_adapter_can_uds_doip
+  PUBLIC
+    anl_gateway
+    anl_transport
+    iso14229_c
+)
+anl_configure_target(anl_adapter_can_uds_doip)
+
+# ---- engine/adapters/someip_avtp ----
+add_library(anl_adapter_someip_avtp STATIC
+  engine/adapters/someip_avtp/avtp_acf_codec.cpp
+  engine/adapters/someip_avtp/open1722_udp_adapter.cpp
+  engine/adapters/someip_avtp/vsomeip_adapter.cpp
+)
+target_compile_features(anl_adapter_someip_avtp PUBLIC cxx_std_20)
+target_include_directories(anl_adapter_someip_avtp PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/engine")
+target_link_libraries(anl_adapter_someip_avtp
+  PUBLIC
+    anl_gateway
+    anl_transport
+  PRIVATE
+    open1722_c
+    vsomeip3
+)
+anl_configure_target(anl_adapter_someip_avtp)
+
+# ---- 単体実行 CLI: anl_proto_runner ----
+add_executable(anl_proto_runner engine/adapters/proto_runner_main.cpp)
+target_compile_features(anl_proto_runner PRIVATE cxx_std_20)
+target_link_libraries(anl_proto_runner
+  PRIVATE
+    anl_gateway
+    anl_adapter_can_uds_doip
+    anl_adapter_someip_avtp
+)
+anl_configure_target(anl_proto_runner)
+
 # ---- Tests (L1 Unit / L2 Integration) ----
 if(ANL_BUILD_TESTS)
   enable_testing()
@@ -153,14 +382,17 @@ if(ANL_BUILD_TESTS)
   endfunction()
 
   # L1 単体テスト（doc/ADS.md 7 章 ARC-MAP-001 準拠）
-  anl_add_test(core_clock_test     L1 tests/unit/core_clock_test.cpp     anl_core)
-  anl_add_test(arena_test          L1 tests/unit/arena_test.cpp          anl_core)
-  anl_add_test(vcan_arbiter_test   L1 tests/unit/vcan_arbiter_test.cpp   anl_transport)
-  anl_add_test(fault_queue_test    L1 tests/unit/fault_queue_test.cpp    anl_transport)
-  anl_add_test(platform_stage_test L1 tests/unit/platform_stage_test.cpp anl_platform)
-  anl_add_test(profile_cdf_test    L1 tests/unit/profile_cdf_test.cpp    anl_platform)
-  anl_add_test(ring_buffer_test    L1 tests/unit/ring_buffer_test.cpp    anl_profiling)
-  anl_add_test(metrics_calc_test   L1 tests/unit/metrics_calc_test.cpp   anl_profiling)
+  anl_add_test(core_clock_test      L1 tests/unit/core_clock_test.cpp      anl_core)
+  anl_add_test(arena_test           L1 tests/unit/arena_test.cpp           anl_core)
+  anl_add_test(vcan_arbiter_test    L1 tests/unit/vcan_arbiter_test.cpp    anl_transport)
+  anl_add_test(fault_queue_test     L1 tests/unit/fault_queue_test.cpp     anl_transport)
+  anl_add_test(platform_stage_test  L1 tests/unit/platform_stage_test.cpp  anl_platform)
+  anl_add_test(profile_cdf_test     L1 tests/unit/profile_cdf_test.cpp     anl_platform)
+  anl_add_test(ring_buffer_test     L1 tests/unit/ring_buffer_test.cpp     anl_profiling)
+  anl_add_test(metrics_calc_test    L1 tests/unit/metrics_calc_test.cpp    anl_profiling)
+  anl_add_test(registry_router_test L1 tests/unit/registry_router_test.cpp anl_gateway)
+  anl_add_test(doip_codec_test      L1 tests/unit/doip_codec_test.cpp      anl_adapter_can_uds_doip)
+  anl_add_test(avtp_acf_test        L1 tests/unit/avtp_acf_test.cpp        anl_adapter_someip_avtp)
 
   # L2 結合・契約テスト（doc/ADS.md 7 章 ARC-MAP-001 準拠）
   anl_add_test(clock_diag_test        L2 tests/integration/clock_diag_test.cpp        anl_core)
@@ -173,6 +405,18 @@ if(ANL_BUILD_TESTS)
   anl_add_test(platform_pipeline_test L2 tests/integration/platform_pipeline_test.cpp anl_platform anl_profiling)
   anl_add_test(perfetto_export_test   L2 tests/integration/perfetto_export_test.cpp   anl_profiling)
   target_compile_definitions(perfetto_export_test
+    PRIVATE
+      ANL_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+  anl_add_test(gw_bridge_test         L2 tests/integration/gw_bridge_test.cpp         anl_adapter_can_uds_doip anl_adapter_someip_avtp)
+  anl_add_test(doip_uds_docan_test    L2 tests/integration/doip_uds_docan_test.cpp    anl_adapter_can_uds_doip)
+  target_compile_definitions(doip_uds_docan_test
+    PRIVATE
+      ANL_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+  anl_add_test(open1722_udp_test      L2 tests/integration/open1722_udp_test.cpp      anl_adapter_someip_avtp)
+  anl_add_test(someip_tp_test         L2 tests/integration/someip_tp_test.cpp         anl_adapter_someip_avtp)
+  target_compile_definitions(someip_tp_test
     PRIVATE
       ANL_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
   )

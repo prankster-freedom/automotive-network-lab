@@ -1,0 +1,15 @@
+# CAN / FD / XL + ISO-TP / UDS + DoIP 単体リファレンス設定例（FR-003）
+node_id: can_uds_doip_demo
+protocol_id: can_uds_doip
+role: gateway
+scenario_mode: normal
+transport_mode: doip_docan
+period_us: 1000
+message_count: 1
+payload_bytes: 64
+nominal_bitrate_bps: 500000
+data_bitrate_bps: 2000000
+can_brs: true
+qos: diagnostic
+profile_name: NativeBaseline
+output_dir: work/runs/can_uds_doip_demo
