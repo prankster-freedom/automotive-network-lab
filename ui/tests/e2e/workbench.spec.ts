@@ -121,12 +121,19 @@ async function setupContractMock(page: Page) {
         {
           scenario_id: 'canfd_zcu_1722_someip',
           title: 'A-1 最小 E2E: CAN FD → ZCU → IEEE 1722 ACF / SOME/IP',
-          description: 'CAN FD to 1722/SOME/IP',
+          description: 'CAN FD 仮想バスから ZCU Gateway を経由し IEEE 1722 ACF-CAN / SOME/IP へ中継する標準ベンチマーク',
           use_case: 'A-1',
           topology_kind: 'canfd_zcu_1722_someip',
           profile_name: 'NativeBaseline',
-          nodes: [],
-          links: [],
+          nodes: [
+            { id: 'ecu_ctrl', role: 'client', protocol_id: 'can_fd_xl', transport_mode: 'can_fd', local_ip: '127.0.0.10', local_port: 0 },
+            { id: 'zcu_gw', role: 'gateway', protocol_id: 'avtp_1722', transport_mode: 'ntscf', local_ip: '127.0.0.11', local_port: 0 },
+            { id: 'central_hpc', role: 'server', protocol_id: 'someip', transport_mode: 'udp_tp', local_ip: '127.0.0.20', local_port: 0 },
+          ],
+          links: [
+            { id: 'l1', source: 'ecu_ctrl', target: 'zcu_gw', protocol_id: 'can_fd_xl', bandwidth_bps: 2000000, base_delay_us: 50, jitter_us: 10, loss_rate: 0, profile_name: 'NativeBaseline' },
+            { id: 'l2', source: 'zcu_gw', target: 'central_hpc', protocol_id: 'avtp_1722', bandwidth_bps: 1000000000, base_delay_us: 80, jitter_us: 15, loss_rate: 0, profile_name: 'NativeBaseline' },
+          ],
           traffic: {
             period_us: 1000,
             message_count: 32,
@@ -141,18 +148,77 @@ async function setupContractMock(page: Page) {
         {
           scenario_id: 'doip_uds_docan',
           title: 'C-1 最小 E2E: DoIP → ZCU → UDS / DoCAN (ISO-TP)',
-          description: 'DoIP to UDS/DoCAN',
+          description: 'DoIP から ZCU を経由し UDS / DoCAN (ISO-TP) へ中継する診断シナリオ',
           use_case: 'C-1',
           topology_kind: 'doip_uds_docan',
           profile_name: 'NativeBaseline',
-          nodes: [],
-          links: [],
+          nodes: [
+            { id: 'tester', role: 'client', protocol_id: 'can_uds_doip', transport_mode: 'doip', local_ip: '127.0.0.10', local_port: 0 },
+            { id: 'ecu', role: 'server', protocol_id: 'can_uds_doip', transport_mode: 'docan_isotp', local_ip: '127.0.0.20', local_port: 0 },
+          ],
+          links: [
+            { id: 'l1', source: 'tester', target: 'ecu', protocol_id: 'can_uds_doip', bandwidth_bps: 100000000, base_delay_us: 120, jitter_us: 20, loss_rate: 0, profile_name: 'NativeBaseline' },
+          ],
           traffic: {
             period_us: 5000,
             message_count: 12,
             payload_bytes: 32,
             continuous_interval_ms: 200,
             seed: 101,
+            clock_strategy: 'virtual',
+            enable_vsomeip_hop: false,
+          },
+          thresholds: { max_p99_us: 500000, max_loss_rate: 0.05 },
+        },
+        {
+          scenario_id: 'b2_qnx_meter_vs_hv_aaos_ivi',
+          title: 'B-2 標準ベンチマーク: 単一 SoC QNX 安全メータ vs Hypervisor VirtIO + AAOS IVI 対比',
+          description: 'QNX 8 RT 安全クラスタ経路と Type-1 Hypervisor + AAOS IVI ゲスト経路の 6 境界遅延を対比',
+          use_case: 'B-2',
+          topology_kind: 'b2_qnx_meter_vs_hv_aaos_ivi',
+          profile_name: 'AaosVhalCarService',
+          nodes: [
+            { id: 'qnx_host_gw', role: 'gateway', protocol_id: 'can_fd_xl', transport_mode: 'can_fd', local_ip: '127.0.0.10', local_port: 0 },
+            { id: 'qnx_safety_cluster', role: 'server', protocol_id: 'avtp_1722', transport_mode: 'ntscf', local_ip: '127.0.0.20', local_port: 0 },
+            { id: 'aaos_ivi_guest', role: 'server', protocol_id: 'avtp_1722', transport_mode: 'ntscf', local_ip: '127.0.0.21', local_port: 0 },
+          ],
+          links: [
+            { id: 'l1', source: 'qnx_host_gw', target: 'qnx_safety_cluster', protocol_id: 'avtp_1722', bandwidth_bps: 1000000000, base_delay_us: 25, jitter_us: 5, loss_rate: 0, profile_name: 'Qnx8IoSockRt' },
+            { id: 'l2', source: 'qnx_host_gw', target: 'aaos_ivi_guest', protocol_id: 'avtp_1722', bandwidth_bps: 1000000000, base_delay_us: 90, jitter_us: 30, loss_rate: 0, profile_name: 'AaosVhalCarService' },
+          ],
+          traffic: {
+            period_us: 12000,
+            message_count: 32,
+            payload_bytes: 64,
+            continuous_interval_ms: 150,
+            seed: 404,
+            clock_strategy: 'virtual',
+            enable_vsomeip_hop: false,
+          },
+          thresholds: { max_p99_us: 500000, max_loss_rate: 0.05 },
+        },
+        {
+          scenario_id: 'c1_h3_vs_tcp_sovd_pqc_diag',
+          title: 'C-1 標準ベンチマーク: HTTP/3 vs TCP ＋ SOVD→DoIP→DoCAN/UDS ＋ P-256 vs ML-DSA-44 署名',
+          description: 'TLS 1.3 ハイブリッド PQC (X25519MLKEM768) + HTTP/3 + ML-DSA-44 + SOVD→DoIP→DoCAN/UDS 評価',
+          use_case: 'C-1',
+          topology_kind: 'c1_h3_vs_tcp_sovd_pqc_diag',
+          profile_name: 'NativeBaseline',
+          nodes: [
+            { id: 'ota_cloud_client', role: 'client', protocol_id: 'http3_quic', transport_mode: 'pqc_x25519mlkem768', local_ip: '127.0.0.1', local_port: 0 },
+            { id: 'tcu_sovd_gw', role: 'gateway', protocol_id: 'sovd_uds', transport_mode: 'ml_dsa_44', local_ip: '127.0.0.1', local_port: 0 },
+            { id: 'target_ecu_docan', role: 'server', protocol_id: 'can_uds_doip', transport_mode: 'docan_isotp', local_ip: '127.0.0.20', local_port: 0 },
+          ],
+          links: [
+            { id: 'l1', source: 'ota_cloud_client', target: 'tcu_sovd_gw', protocol_id: 'http3_quic', bandwidth_bps: 50000000, base_delay_us: 1500, jitter_us: 200, loss_rate: 0, profile_name: 'NativeBaseline' },
+            { id: 'l2', source: 'tcu_sovd_gw', target: 'target_ecu_docan', protocol_id: 'sovd_uds', bandwidth_bps: 100000000, base_delay_us: 150, jitter_us: 25, loss_rate: 0, profile_name: 'NativeBaseline' },
+          ],
+          traffic: {
+            period_us: 20000,
+            message_count: 8,
+            payload_bytes: 2420,
+            continuous_interval_ms: 200,
+            seed: 505,
             clock_strategy: 'virtual',
             enable_vsomeip_hop: false,
           },
@@ -327,6 +393,15 @@ test('E2E ワークベンチ: 実行・動的障害注入・比較・アーテ�
   await page.goto(targetUrl);
   await expect(page.getByTestId('engine-status')).toContainText('Engine Connected');
   await expect(page.getByTestId('scenario-select')).toBeVisible();
+  await expect(page.getByTestId('scenario-summary')).toContainText('A-1');
+  await expect(page.getByTestId('scenario-summary')).toContainText('ecu_ctrl (can_fd_xl)');
+
+  // Tier 3 シナリオへ切替時にトポロジ構成サマリーが更新されることを確認し、A-1 へ戻す
+  if (mock) {
+    await page.getByTestId('scenario-select').selectOption('c1_h3_vs_tcp_sovd_pqc_diag');
+    await expect(page.getByTestId('scenario-summary')).toContainText('ota_cloud_client (http3_quic)');
+    await page.getByTestId('scenario-select').selectOption('canfd_zcu_1722_someip');
+  }
 
   // 1本目: NativeBaseline で実行開始 → テレメトリ受信 → 動的障害注入 → 停止
   await page.getByTestId('start-run-btn').click();
