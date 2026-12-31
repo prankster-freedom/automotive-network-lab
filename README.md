@@ -30,6 +30,9 @@ ctest --preset windows-clang-cl-release -L L3 --output-on-failure
 .\build\windows-clang-cl-release\bin\anl_engine.exe run --scenario scenarios/topologies/canfd_zcu_1722_someip.json --out-dir work/runs/demo
 .\build\windows-clang-cl-release\bin\anl_engine.exe serve --port 8080 --ws-port 8081
 
+# L0 リポジトリ整合監査（Lucivo 4 種図解・全シナリオ JSON・ライセンス清浄性・相対リンク）
+node tools/audit_repo.cjs
+
 # TypeScript UI（別ターミナル）
 npm --prefix ui ci
 npm --prefix ui run build
@@ -70,5 +73,6 @@ ctest --preset linux-clang-release -L L3 --output-on-failure
 - feat(engine): コア基盤 4 モジュール、`engine/gateway`、Tier 1 プロトコル 2 単位（`can_uds_doip`・`someip_avtp`）、`engine/control`（REST/WS 制御サーバー・宣言的 E2E シナリオ・差分比較・`anl_engine` CLI）、L1 13 本 / L2 10 本 / L3 1 本のテストを実装
 - feat(engine): Tier 2 アダプタ（`Fast DDS 3.6.3`・`Eclipse Zenoh 1.10.2`・`ASAM SOVD/SOVD2UDS`・`Vector XCPlite V2.5.0`）と標準シナリオ `A-2`/`B-1`、L1/L2/L3 テストを実装
 - feat(engine): Tier 3 アダプタ（`OpenSSL 3.5.10` SecOC/PQC・`ngtcp2`/`nghttp3` HTTP/3 QUIC・COVESA VSS/uProtocol/`paho-mqttpp3` MQTT 5.0・LIN/10BASE-T1S/TSN モデル）と標準シナリオ `B-2`/`C-1`/`C-2`、L1/L2/L3 テストを実装
-- feat(ui): Node.js 26 LTS + TypeScript + Vite による Bento Grid ワークベンチ UI（実行制御・動的障害注入・リアルタイム 6 境界グラフ・差分比較・アーティファクト導線・Light/Dark 切替）と Vitest / Playwright テストを実装
+- feat(ui): Node.js 26 LTS + TypeScript + Vite による Bento Grid ワークベンチ UI（実行制御・シナリオトポロジ構成プレビュー・動的障害注入・リアルタイム 6 境界グラフ・差分比較・アーティファクト導線・Light/Dark 切替）と Vitest / Playwright テストを実装
+- chore(ci): L0 自動監査ツール（`tools/audit_repo.cjs`: Lucivo 4 種図解・サイドカー整合・全 7 シナリオ検証・GPL/LGPL 非同梱・相対リンク切れ検査）の CI 組込と PR 重複実行抑止を実施
 - doc: 要求仕様書・設計書・DTP デザイン仕様書（ラフ・素材台帳含む）・テスト仕様書・リポジトリ固有規約・Tier 1〜3 プロトコル 4 種図解リファレンス（全 6 単位）を追加
