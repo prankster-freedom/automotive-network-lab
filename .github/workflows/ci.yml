@@ -42,7 +42,6 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     env:
-      VCPKG_BINARY_SOURCES: "clear;files,${{ runner.temp }}/vcpkg-archives,readwrite"
       VCPKG_DISABLE_METRICS: "1"
     steps:
       - name: リポジトリをチェックアウト
@@ -68,8 +67,10 @@ jobs:
           if (-not $vcpkgRoot -or -not (Test-Path $vcpkgRoot)) {
             throw "VCPKG_ROOT / VCPKG_INSTALLATION_ROOT が見つかりません"
           }
+          $archiveDir = "${{ runner.temp }}\vcpkg-archives"
+          New-Item -ItemType Directory -Force -Path $archiveDir | Out-Null
           "VCPKG_ROOT=$vcpkgRoot" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          New-Item -ItemType Directory -Force -Path "${{ runner.temp }}\vcpkg-archives" | Out-Null
+          "VCPKG_BINARY_SOURCES=clear;files,$archiveDir,readwrite" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           $baseline = (Get-Content -Raw vcpkg.json | ConvertFrom-Json).'builtin-baseline'
           git -C "$vcpkgRoot" fetch --filter=blob:none origin "$baseline"
           clang-cl --version
