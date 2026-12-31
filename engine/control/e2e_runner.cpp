@@ -7,6 +7,9 @@
 #include <random>
 
 #include "adapters/can_uds_doip/can_uds_doip_adapters.hpp"
+#include "adapters/soa_diag_xcp/fastdds_adapter.hpp"
+#include "adapters/soa_diag_xcp/xcplite_adapter.hpp"
+#include "adapters/soa_diag_xcp/zenoh_adapter.hpp"
 #include "adapters/someip_avtp/open1722_udp_adapter.hpp"
 #include "adapters/someip_avtp/vsomeip_adapter.hpp"
 #include "core/clock_strategy.hpp"
@@ -248,6 +251,122 @@ bool ExecuteDoipUdsSlice(const ScenarioDefinition& scenario, const RuntimeImpair
   return true;
 }
 
+bool ExecuteA2CtrlXcpCanSlice(const ScenarioDefinition& scenario,
+                              const RuntimeImpairmentConfig& imp,
+                              anl::platform::PlatformPipeline& pipeline, std::mt19937_64& rng,
+                              uint32_t frame_count, uint64_t& seq_counter,
+                              const std::string& out_dir,
+                              std::vector<anl::core::TraceTimestamps>& out_traces,
+                              std::string& out_error) {
+  anl::core::VirtualClockStrategy clock(3'000'000ULL + seq_counter * 10'000ULL);
+  anl::adapters::can_uds_doip::CanBusAdapter can_adapter(&clock);
+  anl::gateway::AdapterNodeConfig can_cfg;
+  can_cfg.node_id = "ctrl_ecu";
+  can_cfg.protocol_id = "can_fd_xl";
+  can_cfg.transport_mode = "can_fd";
+  can_cfg.can_brs = true;
+  can_cfg.payload_bytes = std::min<uint32_t>(scenario.traffic.payload_bytes, 64);
+  can_cfg.output_dir = out_dir;
+  if (!can_adapter.Configure(can_cfg) || !can_adapter.Start()) {
+    out_error = "A-2 CAN 起動失敗: " + can_adapter.LastError();
+    return false;
+  }
+  std::vector<anl::core::TraceTimestamps> raw_can;
+  can_adapter.SetOnReceive(
+      [&](const anl::core::SignalEnvelope& env) { raw_can.push_back(env.timestamps); });
+
+  const std::vector<std::byte> payload(can_cfg.payload_bytes, std::byte{0xA2});
+  for (uint32_t i = 0; i < frame_count; ++i) {
+    ++seq_counter;
+    // 高優先制御フレーム (ID 0x100) + 低優先背景競合フレーム (ID 0x600) を同時投入
+    for (uint32_t id : {0x100U, 0x600U}) {
+      anl::core::SignalEnvelope env;
+      env.vss_path_hash = id + (i % 16);
+      env.trace_id = seq_counter;
+      env.timestamps.trace_id = seq_counter;
+      env.timestamps.msg_seq_id = seq_counter;
+      env.timestamps.payload_bytes = can_cfg.payload_bytes;
+      env.timestamps.wire_bytes = can_cfg.payload_bytes + 24;
+      env.timestamps.t0_proto_tx_ns = clock.NowNs();
+      env.payload = payload;
+      (void)can_adapter.Publish(env);
+    }
+    clock.AdvanceByNs(scenario.traffic.period_us * 1000ULL);
+  }
+  (void)can_adapter.FlushAndDispatch();
+  can_adapter.Stop();
+
+  for (auto ts : raw_can) {
+    ApplyDynamicFaultAndProfile(ts, clock.NowNs(), scenario, imp, pipeline, rng, out_traces);
+  }
+
+  anl::adapters::soa_diag_xcp::XcpliteAdapter xcp;
+  anl::adapters::soa_diag_xcp::XcpUdpRunConfig xcfg;
+  xcfg.server_port = static_cast<uint16_t>(5580 + (scenario.traffic.seed % 200));
+  xcfg.daq_event_count = std::min<uint32_t>(frame_count, 16);
+  const auto xres = xcp.RunUdpConnectAndDaq(xcfg);
+  if (!xres.connect_ack) {
+    out_error = "A-2 XCPlite 疎通失敗: " + xres.error;
+    return false;
+  }
+  for (auto ts : xres.traces) {
+    ++seq_counter;
+    ts.trace_id = seq_counter;
+    ts.msg_seq_id = seq_counter;
+    ApplyDynamicFaultAndProfile(ts, ts.t1_bus_rx_ns, scenario, imp, pipeline, rng, out_traces);
+  }
+  return true;
+}
+
+bool ExecuteB1AdasisSlice(const ScenarioDefinition& scenario, const RuntimeImpairmentConfig& imp,
+                          anl::platform::PlatformPipeline& pipeline, std::mt19937_64& rng,
+                          uint32_t msg_count, uint64_t& seq_counter,
+                          std::vector<anl::core::TraceTimestamps>& out_traces,
+                          std::string& out_error) {
+  std::string primary_proto = "fastdds";
+  if (!scenario.nodes.empty() && !scenario.nodes.front().protocol_id.empty()) {
+    primary_proto = scenario.nodes.front().protocol_id;
+  }
+
+  if (primary_proto == "zenoh") {
+    anl::adapters::soa_diag_xcp::ZenohAdapter zenoh;
+    anl::adapters::soa_diag_xcp::ZenohRunConfig zcfg;
+    zcfg.payload_bytes = scenario.traffic.payload_bytes;
+    zcfg.message_count = std::max<uint32_t>(1, msg_count);
+    const auto zres = zenoh.RunPeerLoopbackExchange(zcfg);
+    if (!zres.connected || zres.received_count == 0) {
+      out_error = "B-1 Zenoh 疎通失敗: " + zres.error;
+      return false;
+    }
+    for (auto ts : zres.traces) {
+      ++seq_counter;
+      ts.trace_id = seq_counter;
+      ts.msg_seq_id = seq_counter;
+      ApplyDynamicFaultAndProfile(ts, ts.t1_bus_rx_ns, scenario, imp, pipeline, rng, out_traces);
+    }
+    return true;
+  }
+
+  anl::adapters::soa_diag_xcp::FastDdsAdapter dds;
+  anl::adapters::soa_diag_xcp::FastDdsRunConfig dcfg;
+  dcfg.domain_id = static_cast<uint32_t>(40 + (scenario.traffic.seed % 40));
+  dcfg.topic_name = "anl_b1_adasis_" + std::to_string(scenario.traffic.seed);
+  dcfg.payload_bytes = scenario.traffic.payload_bytes;
+  dcfg.message_count = std::max<uint32_t>(1, msg_count);
+  const auto dres = dds.RunLoopbackExchange(dcfg, true);
+  if (!dres.matched || dres.received_count == 0) {
+    out_error = "B-1 Fast-DDS 疎通失敗: " + dres.error;
+    return false;
+  }
+  for (auto ts : dres.traces) {
+    ++seq_counter;
+    ts.trace_id = seq_counter;
+    ts.msg_seq_id = seq_counter;
+    ApplyDynamicFaultAndProfile(ts, ts.t1_bus_rx_ns, scenario, imp, pipeline, rng, out_traces);
+  }
+  return true;
+}
+
 void EnsurePlaceholderPcapIfMissing(const std::string& out_dir) {
   namespace fs = std::filesystem;
   const fs::path pcap_path = fs::path(out_dir) / "capture.pcapng";
@@ -338,6 +457,13 @@ E2ERunResult E2EScenarioRunner::RunBatch(const ScenarioDefinition& scenario,
   } else if (scenario.topology_kind == "doip_uds_docan") {
     ok = ExecuteDoipUdsSlice(scenario, initial_impairment, pipeline, rng,
                              scenario.traffic.message_count, seq_counter, output_dir, traces, err);
+  } else if (scenario.topology_kind == "a2_ctrl_xcp_can_contention") {
+    ok = ExecuteA2CtrlXcpCanSlice(scenario, initial_impairment, pipeline, rng,
+                                  scenario.traffic.message_count, seq_counter, output_dir, traces,
+                                  err);
+  } else if (scenario.topology_kind == "b1_adasis_someip_dds_zenoh") {
+    ok = ExecuteB1AdasisSlice(scenario, initial_impairment, pipeline, rng,
+                              scenario.traffic.message_count, seq_counter, traces, err);
   } else {
     err = "未対応の topology_kind: " + scenario.topology_kind;
   }
@@ -482,6 +608,12 @@ void ActiveRunSession::WorkerLoop(TelemetryCallback on_telemetry) {
           (cycle == 0) ? (std::filesystem::path(output_dir_) / "capture.pcapng").string() : "";
       ok = ExecuteCanFdZcu1722Slice(scenario_, cur_imp, pipeline, rng, batch_n, seq_counter,
                                     pcap_path, false, "", batch_traces, err);
+    } else if (scenario_.topology_kind == "a2_ctrl_xcp_can_contention") {
+      ok = ExecuteA2CtrlXcpCanSlice(scenario_, cur_imp, pipeline, rng, 4, seq_counter,
+                                    (cycle == 0) ? output_dir_ : "", batch_traces, err);
+    } else if (scenario_.topology_kind == "b1_adasis_someip_dds_zenoh") {
+      ok = ExecuteB1AdasisSlice(scenario_, cur_imp, pipeline, rng, 4, seq_counter, batch_traces,
+                                err);
     } else {
       ok = ExecuteDoipUdsSlice(scenario_, cur_imp, pipeline, rng, 2, seq_counter,
                                (cycle == 0) ? output_dir_ : "", batch_traces, err);

@@ -1,0 +1,90 @@
+{
+  "scenario_id": "a2_ctrl_xcp_can_contention",
+  "title": "A-2 標準ベンチマーク: 制御ループ ＋ XCP on Ethernet 高速 DAQ ＋ 低優先 CAN 競合",
+  "description": "高優先 CAN FD 制御フレーム（1 kHz 相当）と低優先背景 CAN フレームが仮想バス上で ID 調停競合しつつ、ZCU 上の Vector XCPlite V2.5.0 が高速 DAQ 計測イベントを UDP 配信する車載制御＋適合ベンチマーク。",
+  "use_case": "A-2",
+  "topology_kind": "a2_ctrl_xcp_can_contention",
+  "profile_name": "Qnx8IoSockRt",
+  "nodes": [
+    {
+      "id": "ctrl_ecu",
+      "role": "client",
+      "protocol_id": "can_fd_xl",
+      "transport_mode": "can_fd",
+      "local_ip": "127.0.0.10",
+      "local_port": 0
+    },
+    {
+      "id": "bg_can_ecu",
+      "role": "client",
+      "protocol_id": "can_fd_xl",
+      "transport_mode": "can_classic",
+      "local_ip": "127.0.0.11",
+      "local_port": 0
+    },
+    {
+      "id": "zcu_xcp_slave",
+      "role": "gateway",
+      "protocol_id": "xcp_eth",
+      "transport_mode": "xcp_udp",
+      "local_ip": "127.0.0.1",
+      "local_port": 0
+    },
+    {
+      "id": "cal_tool_host",
+      "role": "server",
+      "protocol_id": "xcp_eth",
+      "transport_mode": "xcp_udp",
+      "local_ip": "127.0.0.1",
+      "local_port": 0
+    }
+  ],
+  "links": [
+    {
+      "id": "link_can_high",
+      "source": "ctrl_ecu",
+      "target": "zcu_xcp_slave",
+      "protocol_id": "can_fd_xl",
+      "bandwidth_bps": 2000000,
+      "base_delay_us": 40.0,
+      "jitter_us": 5.0,
+      "loss_rate": 0.0,
+      "profile_name": "Qnx8IoSockRt"
+    },
+    {
+      "id": "link_can_low",
+      "source": "bg_can_ecu",
+      "target": "zcu_xcp_slave",
+      "protocol_id": "can_fd_xl",
+      "bandwidth_bps": 500000,
+      "base_delay_us": 120.0,
+      "jitter_us": 20.0,
+      "loss_rate": 0.0,
+      "profile_name": "NativeBaseline"
+    },
+    {
+      "id": "link_xcp_daq",
+      "source": "zcu_xcp_slave",
+      "target": "cal_tool_host",
+      "protocol_id": "xcp_eth",
+      "bandwidth_bps": 1000000000,
+      "base_delay_us": 35.0,
+      "jitter_us": 8.0,
+      "loss_rate": 0.0,
+      "profile_name": "Qnx8IoSockRt"
+    }
+  ],
+  "traffic": {
+    "period_us": 1000,
+    "message_count": 32,
+    "payload_bytes": 64,
+    "continuous_interval_ms": 150,
+    "seed": 202,
+    "clock_strategy": "virtual",
+    "enable_vsomeip_hop": false
+  },
+  "thresholds": {
+    "max_p99_us": 250000.0,
+    "max_loss_rate": 0.05
+  }
+}

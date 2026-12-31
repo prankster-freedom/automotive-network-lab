@@ -33,6 +33,12 @@
         "cpp-httplib"
       ]
     },
+    "tier2": {
+      "description": "Tier 2 SOA 依存（Fast DDS 3.6.3、Phase 5 以降）",
+      "dependencies": [
+        "fastdds"
+      ]
+    },
     "security": {
       "description": "SecOC / TLS 1.3 + PQC 評価用依存（Tier 3 以降）",
       "dependencies": [

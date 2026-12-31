@@ -19,7 +19,12 @@
     "use_case": { "type": "string" },
     "topology_kind": {
       "type": "string",
-      "enum": ["canfd_zcu_1722_someip", "doip_uds_docan"]
+      "enum": [
+        "canfd_zcu_1722_someip",
+        "doip_uds_docan",
+        "a2_ctrl_xcp_can_contention",
+        "b1_adasis_someip_dds_zenoh"
+      ]
     },
     "profile_name": {
       "type": "string",
