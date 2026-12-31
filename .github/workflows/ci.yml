@@ -39,7 +39,7 @@ jobs:
   windows-clang-cl:
     name: Windows clang-cl Build & L1/L2/L3 Tests
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       VCPKG_DISABLE_METRICS: "1"
     steps:
@@ -136,6 +136,8 @@ jobs:
           .\build\windows-clang-cl-release\bin\anl_engine.exe validate --scenario scenarios/topologies/canfd_zcu_1722_someip.json
           .\build\windows-clang-cl-release\bin\anl_engine.exe run --scenario scenarios/topologies/canfd_zcu_1722_someip.json --out-dir work/ci_runs/canfd_zcu
           .\build\windows-clang-cl-release\bin\anl_engine.exe run --scenario scenarios/topologies/doip_uds_docan.json --out-dir work/ci_runs/doip_uds
+          .\build\windows-clang-cl-release\bin\anl_engine.exe run --scenario scenarios/topologies/a2_ctrl_xcp_can_contention.json --out-dir work/ci_runs/a2_xcp
+          .\build\windows-clang-cl-release\bin\anl_engine.exe run --scenario scenarios/topologies/b1_adasis_someip_dds_zenoh.json --out-dir work/ci_runs/b1_adasis
 
       - name: Job Summary へテスト結果を出力
         if: always()
