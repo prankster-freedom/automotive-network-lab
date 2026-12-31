@@ -16,7 +16,7 @@
   - **単一の版定義ファイル**: `vcpkg.json` の `version-semver`。Canary 版算出は `tools/version.cjs` を使用し、ビルド時の版注入は環境変数 `AUTOMOTIVE_NETWORK_LAB_VERSION_OVERRIDE` で行う（ソースへは書き込まない）。
 - **作業計画書の指定先**: Orphan ブランチ **`remote-board`** 上の `plan.md`（`main` へ PR・マージしない）。更新時は `git checkout -B remote-board origin/remote-board` で最新化してから上書きし、push 後に作業ブランチへ戻す。
 - **トラッカー**: GitHub Issues（バグ・潜在不具合・CR の追跡先）。
-- **CI 非同期監視の目安**: L0〜L2 ゲートは 3〜5 分、Windows フルビルド＋L3 ヘッドレス回帰は通常 10〜15 分（初回 `grpc`/`protobuf` キャッシュ生成時は最大 60〜80 分程度を見込み、タイムアウトは 90 分設定）とし、`gh run watch <run_id> --interval 30 --exit-status` を基本とする。
+- **CI 非同期監視の目安**: L0〜L2 ゲートは 3〜5 分、Windows フルビルド＋L3 ヘッドレス回帰は通常 10〜15 分（初回 `grpc`/`protobuf` キャッシュ生成時は約 85〜95 分程度を見込み、タイムアウトは 150 分設定・`Configure` 直後にキャッシュ保存）とし、`gh run watch <run_id> --interval 30 --exit-status` を基本とする。
 
 ## 3. 技術スタック・ビルド・ライセンス規約
 
