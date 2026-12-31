@@ -6,9 +6,9 @@ PC 1 台完結で車載ネットワークプロトコルの単体リファレン
 
 ## 対象範囲（現状）
 
-- **完了（Phase 0〜3）**: 調査統合・`AGENTS.repo.md`・`doc/SRS.md`・`doc/SRS/features/*.md`・`doc/ADS.md`
-- **実装中（Phase 4 / Step 4-2）**: ビルド骨格（CMake 3.30+ / Ninja / vcpkg）、`engine/core`・`engine/transport`・`engine/platform`・`engine/profiling` 基盤、L1/L2 テスト、Windows `clang-cl` CI
-- **次工程（Step 4-3 以降）**: Tier 1 プロトコル（CAN/FD/XL・ISO-TP/UDS・DoIP・SOME/IP・Open1722）および 4 種図解、E2E Gateway、TypeScript UI MVP
+- **完了（Phase 0〜3・Step 4-1〜4-2）**: 調査統合・仕様書（SRS/ADS）・ビルド骨格・コア基盤 4 モジュール（L1 8 本・L2 5 本）・Windows `clang-cl` CI
+- **実装中（Phase 4 / Step 4-3）**: `engine/gateway`・Tier 1 プロトコル（`can_uds_doip`・`someip_avtp`）・単体実行 CLI `anl_proto_runner`・4 種図解＋Lucivo サイドカー JSON（L1 11 本・L2 9 本）
+- **次工程（Step 4-4）**: 最小 E2E ワークベンチ・REST/WS 制御サーバー・TypeScript UI MVP・L3 検証
 
 ## ビルド・テスト手順（Windows 10/11 x64 初版）
 
@@ -38,6 +38,7 @@ ctest --preset linux-clang-release -L L2 --output-on-failure
 - 要求仕様書: [`doc/SRS.md`](doc/SRS.md)
 - アーキテクチャ設計仕様書: [`doc/ADS.md`](doc/ADS.md)
 - テスト仕様書目次: [`doc/5.test_spec/README.md`](doc/5.test_spec/README.md)
+- Tier 1 単体リファレンス: [`protocols/can_uds_doip/README.md`](protocols/can_uds_doip/README.md) / [`protocols/someip_avtp/README.md`](protocols/someip_avtp/README.md)
 - リポジトリ固有規約: [`AGENTS.repo.md`](AGENTS.repo.md)
 - 調査統合レポート: [`web-investigation/phase3-synthesis.md`](web-investigation/phase3-synthesis.md)
 
@@ -45,6 +46,6 @@ ctest --preset linux-clang-release -L L2 --output-on-failure
 
 ### 未リリース（0.1.0 開発中）
 
-- build: CMake 3.30+ / Ninja / vcpkg（`hdr-histogram`・`glaze`・`gtest`・`Perfetto C SDK v60.0`）ビルド骨格と Windows `clang-cl` CI を追加
-- feat(engine): `engine/core`・`engine/transport`・`engine/platform`・`engine/profiling` 基盤と L1/L2 テスト 13 スイートを実装
-- doc: 要求仕様書・設計書・テスト仕様書・リポジトリ固有規約を追加
+- build: CMake 3.30+ / Ninja / vcpkg（`hdr-histogram`・`glaze`・`gtest`・Boost・`Perfetto C SDK v60.0`・`iso14229 0.11.0`・`Open1722 v0.9.8`・`vsomeip 3.8.0`）ビルド骨格と Windows `clang-cl` CI を追加
+- feat(engine): コア基盤 4 モジュール、`engine/gateway`、Tier 1 プロトコル 2 単位（`can_uds_doip`・`someip_avtp`）、単体実行 CLI `anl_proto_runner`、L1 11 本 / L2 9 本のテストを実装
+- doc: 要求仕様書・設計書・テスト仕様書・リポジトリ固有規約・Tier 1 プロトコル 4 種図解リファレンスを追加

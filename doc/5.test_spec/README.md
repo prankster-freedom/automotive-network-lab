@@ -4,9 +4,13 @@
 
 ## feature 略号一覧
 
-| 略号   | 対象領域                                         | 仕様書                                     |
-| :----- | :----------------------------------------------- | :----------------------------------------- |
-| `CORE` | コア基盤（時計・エンベロープ・アリーナ）         | [`core-foundation.md`](core-foundation.md) |
-| `HAL`  | 仮想トランスポート・障害注入・`.pcapng`          | [`core-foundation.md`](core-foundation.md) |
-| `PLAT` | Platform Profile 4 段フック・7 プリセット        | [`core-foundation.md`](core-foundation.md) |
-| `PROF` | Ring Buffer・`HdrHistogram_c`・JSON/CSV/Perfetto | [`core-foundation.md`](core-foundation.md) |
+| 略号     | 対象領域                                             | 仕様書                                     |
+| :------- | :--------------------------------------------------- | :----------------------------------------- |
+| `CORE`   | コア基盤（時計・エンベロープ・アリーナ）             | [`core-foundation.md`](core-foundation.md) |
+| `HAL`    | 仮想トランスポート・障害注入・`.pcapng`              | [`core-foundation.md`](core-foundation.md) |
+| `PLAT`   | Platform Profile 4 段フック・7 プリセット            | [`core-foundation.md`](core-foundation.md) |
+| `PROF`   | Ring Buffer・`HdrHistogram_c`・JSON/CSV/Perfetto     | [`core-foundation.md`](core-foundation.md) |
+| `GW`     | プロトコルレジストリ・設定解析・ルーター             | [`tier1-protocols.md`](tier1-protocols.md) |
+| `PROTO1` | Tier 1 プロトコル（CAN/UDS/DoIP・SOME/IP・Open1722） | [`tier1-protocols.md`](tier1-protocols.md) |
+| `GW` | プロトコルレジストリ・設定解析・ルーター | [`tier1-protocols.md`](tier1-protocols.md) |
+| `PROTO1` | Tier 1 プロトコル（CAN/UDS/DoIP・SOME/IP・Open1722） | [`tier1-protocols.md`](tier1-protocols.md) |
