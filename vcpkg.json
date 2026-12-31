@@ -1,0 +1,27 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "name": "automotive-network-lab",
+  "version-semver": "0.1.0",
+  "description": "PC 1台で車載ネットワークプロトコルを単体検証・E2E評価する実験環境",
+  "builtin-baseline": "f42d0ebb81d16d419c0afc62ebab27867c0b2c61",
+  "dependencies": [
+    "hdr-histogram",
+    "glaze",
+    "gtest"
+  ],
+  "features": {
+    "control": {
+      "description": "REST/WebSocket 制御サーバー用依存（Step 4-4 以降）",
+      "dependencies": [
+        "ixwebsocket",
+        "cpp-httplib"
+      ]
+    },
+    "security": {
+      "description": "SecOC / TLS 1.3 + PQC 評価用依存（Tier 3 以降）",
+      "dependencies": [
+        "openssl"
+      ]
+    }
+  }
+}
