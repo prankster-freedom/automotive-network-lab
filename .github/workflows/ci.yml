@@ -138,6 +138,9 @@ jobs:
           .\build\windows-clang-cl-release\bin\anl_engine.exe run --scenario scenarios/topologies/doip_uds_docan.json --out-dir work/ci_runs/doip_uds
           .\build\windows-clang-cl-release\bin\anl_engine.exe run --scenario scenarios/topologies/a2_ctrl_xcp_can_contention.json --out-dir work/ci_runs/a2_xcp
           .\build\windows-clang-cl-release\bin\anl_engine.exe run --scenario scenarios/topologies/b1_adasis_someip_dds_zenoh.json --out-dir work/ci_runs/b1_adasis
+          .\build\windows-clang-cl-release\bin\anl_engine.exe run --scenario scenarios/topologies/b2_qnx_meter_vs_hv_aaos_ivi.json --out-dir work/ci_runs/b2_qnx_aaos
+          .\build\windows-clang-cl-release\bin\anl_engine.exe run --scenario scenarios/topologies/c1_h3_vs_tcp_sovd_pqc_diag.json --out-dir work/ci_runs/c1_h3_pqc
+          .\build\windows-clang-cl-release\bin\anl_engine.exe run --scenario scenarios/topologies/c2_vss_uprotocol_mqtt_v2c.json --out-dir work/ci_runs/c2_vss_mqtt
 
       - name: Job Summary へテスト結果を出力
         if: always()
