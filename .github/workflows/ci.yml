@@ -112,7 +112,7 @@ jobs:
 
       - name: Configure (windows-clang-cl-release)
         shell: pwsh
-        run: cmake --preset windows-clang-cl-release
+        run: cmake --preset windows-clang-cl-release "-DVCPKG_INSTALL_OPTIONS=--x-buildtrees-root=D:/vb"
 
       - name: Build (windows-clang-cl-release)
         shell: pwsh
