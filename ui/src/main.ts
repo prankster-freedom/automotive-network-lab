@@ -25,6 +25,7 @@ import {
   HOP_META,
   type TelemetryPoint,
 } from './logic/telemetry';
+import { buildTopologySummary } from './logic/topology';
 
 interface WorkbenchState {
   connected: boolean;
@@ -385,6 +386,27 @@ class WorkbenchApp {
             .join('')
         : `<p class="cell-meta">ランを停止すると summary.json / metrics.csv / capture.pcapng / trace.pftrace がここへ確定表示されます。</p>`;
 
+    const selectedScenario = s.scenarios.find((sc) => sc.scenario_id === s.selectedScenarioId);
+    const topoSummary = buildTopologySummary(selectedScenario);
+    const scenarioCardHtml = topoSummary
+      ? `
+        <article class="scenario-card" data-testid="scenario-summary">
+          <header class="scenario-card-header">
+            <span class="chip chip-primary mono">${escapeHtml(topoSummary.useCase)}</span>
+            <span class="cell-meta mono">${escapeHtml(topoSummary.linkSummary)}</span>
+          </header>
+          <p class="scenario-card-desc">${escapeHtml(topoSummary.description)}</p>
+          ${
+            topoSummary.nodeLabels.length > 0
+              ? `<ul class="topology-chain" aria-label="トポロジ構成ノード">${topoSummary.nodeLabels
+                  .map((lbl) => `<li class="mono">${escapeHtml(lbl)}</li>`)
+                  .join('')}</ul>`
+              : ''
+          }
+          <p class="cell-meta mono">${escapeHtml(topoSummary.trafficSummary)}</p>
+        </article>`
+      : '';
+
     this.root.innerHTML = `
       <main class="bento-board">
         <header class="bento-cell cell-header-brand">
@@ -392,7 +414,7 @@ class WorkbenchApp {
             <img class="brand-mark" src="${anlMarkUrl}" alt="automotive-network-lab" />
             <div>
               <h1 class="brand-title">automotive-network-lab</h1>
-              <p class="brand-subtitle">車載 NW プロトコル単体・E2E 6 境界計測ワークベンチ（MVP v0.1.0）</p>
+              <p class="brand-subtitle">車載 NW プロトコル単体・E2E 6 境界計測ワークベンチ（Tier 1〜3 / v0.1.0）</p>
             </div>
           </div>
           <div class="diag-chips">
@@ -435,6 +457,8 @@ class WorkbenchApp {
                   .join('')}
               </select>
             </div>
+
+            ${scenarioCardHtml}
 
             <div class="field">
               <label for="sel-profile">Platform Profile（OS / HV 模擬）</label>
