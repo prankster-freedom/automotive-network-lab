@@ -109,4 +109,13 @@
 - **最新追従 Canary（`Pre-release`）**: [`automotive-network-lab Canary 0.2.270101885-canary (build id: 53136974487)`](https://github.com/prankster-freedom/automotive-network-lab/releases/tag/automotive-network-lab-canary-v0.2.270101885)（`2027-01-01 21:19 JST`、旧 `0.1.*` Canary 自動削除済み）
   - 配布アセット: `automotive-network-lab-canary-windows-x64-0.2.270101885.zip`（25,592,568 bytes / SHA256 `2916f2709af0b9b0defcf466cde52f1aea919f6713f2d8b9f2eb7aade9673bf1`）
 - **既存の L4 チェックリスト**: 本ブランチの **[`user-review-items.md`](user-review-items.md)** を参照。
-- **次工程（Phase 8）**: Windows 実機での `0.2.0` 動作確認または Ubuntu 24.04+（WSL2 含む / Tier 4: SocketCAN/vcan・実機較正・`tc netem`・`msquic` 任意拡張）に着手する。
+- **次工程（Phase 8）**: Windows 実機での `0.2.0` / 最新 Canary 動作確認、`canary` → `main` 昇格（`v0.3.0` 検討）、または Ubuntu 24.04+（WSL2 含む / Tier 4: SocketCAN/vcan・実機較正・`tc netem`・`msquic` 任意拡張）に着手する。
+
+## 9. Phase 8 先行拡充（2027-01-02 04:53 JST 時点、`canary` 統合済）
+
+Ubuntu 対応以外で優先実施したプロファイリング・プロトコル図解・アニメーション＆UI 拡充を 3 増分で `canary`（`42e4015`）へ統合完了。
+
+- **増分 1（PR #18 / CI 全 PASS・Windows 4m32s）**: `MetricsAggregator` の `+1 ns` オフセットによる `0.0 µs` 精度保持、`p90` / `p99.99`・対数ヒストグラム＆CCDF バケット・ウォームアップ除外・単調性違反カウント・デッドライン超過統計（`e2e_runner.cpp` 連携）、`Perfetto` 親スライス `E2E_total`＆ドロップイベント `packet_dropped`、Windows ETW オプトイン（`ANL_ENABLE_ETW`）、SecOC Wireshark Lua ディセクタ（`tools/wireshark/`）。
+- **増分 2（PR #19 / CI 全 PASS・Windows 5m36s）**: 重点 3 プロトコル（`grpc_vss` / `vhal` / `someip_avtp`）のワイヤ構造・比較表・6 境界対応表・詳細シーケンス図・追加構造図を拡充、`scenarios/README.md`＋サイドカー JSON 新設、`tools/audit_repo.cjs` の自動監査対象拡張。
+- **増分 3（PR #20 / CI 全 PASS・Playwright 34s・Windows 6m40s）**: リアルタイム・トポロジ＆パケットフロー SVG アニメーション（`TopologyFlow.ts`、`prefers-reduced-motion` 対応）、プロトコル図解・6 境界ステップ再生プレイヤー（`ProtocolDiagramPlayer.ts` / `protocolExplorer.ts`、gRPC / vHAL / SOME/IP 重点・シナリオ連動）、遅延分布ヒストグラム＆CCDF テール曲線（`Charts.ts`）、`doc/DTP/features/e2e-workbench-ui.md`（`DTP-UI-009` / `010`）・Vitest（17 件）・Playwright（3 シナリオ）拡充。
+
