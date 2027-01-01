@@ -110,7 +110,7 @@ function applyThemeOverride(target: 'light' | 'dark'): void {
 
 function formatVersionLabel(raw: string): string {
   const trimmed = raw.trim();
-  return trimmed || '0.1.0';
+  return trimmed || __ANL_VERSION__;
 }
 
 function escapeHtml(text: string): string {
@@ -898,8 +898,11 @@ class WorkbenchApp {
     const s = this.state;
     const versionEl = this.q<HTMLElement>('[data-testid="app-version"]');
     if (versionEl) {
-      const rawVer = s.health?.version?.includes('canary') ? s.health.version : __ANL_VERSION__;
-      versionEl.textContent = formatVersionLabel(rawVer || s.health?.version || '0.1.0');
+      const rawVer =
+        s.health?.version?.includes('canary') || s.health?.version?.includes('build id')
+          ? s.health.version
+          : __ANL_VERSION__;
+      versionEl.textContent = formatVersionLabel(rawVer || s.health?.version || __ANL_VERSION__);
     }
 
     const engineChip = this.q<HTMLElement>('#chip-engine-status');

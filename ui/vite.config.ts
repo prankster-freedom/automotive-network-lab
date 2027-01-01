@@ -1,8 +1,10 @@
 import { defineConfig } from 'vite';
+import vcpkgManifest from '../vcpkg.json' with { type: 'json' };
 
 declare const process: { env: Record<string, string | undefined> };
 
-const appVersion = process.env.AUTOMOTIVE_NETWORK_LAB_VERSION_OVERRIDE || '0.1.0';
+const appVersion =
+  process.env.AUTOMOTIVE_NETWORK_LAB_VERSION_OVERRIDE || vcpkgManifest['version-semver'];
 
 export default defineConfig({
   define: {

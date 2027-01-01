@@ -3,7 +3,9 @@ cmake_minimum_required(VERSION 3.30)
 # CMake 3.30 以降の新規ポリシー（URL ダウンロード時刻・FetchContent 最適化）を明示
 cmake_policy(SET CMP0135 NEW)
 
-project(automotive_network_lab VERSION 0.1.0 LANGUAGES C CXX)
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/vcpkg.json" _ANL_VCPKG_MANIFEST_JSON)
+string(JSON _ANL_VCPKG_VERSION GET "${_ANL_VCPKG_MANIFEST_JSON}" "version-semver")
+project(automotive_network_lab VERSION ${_ANL_VCPKG_VERSION} LANGUAGES C CXX)
 
 set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
