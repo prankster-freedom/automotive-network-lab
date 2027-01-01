@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { MetricsSnapshot } from '../api/types';
-import { computeMetricsDiff, formatSignedDelta, formatSignedPct, safeDeltaPct } from './diff';
+import {
+  computeMetricsDiff,
+  formatSignedDelta,
+  formatSignedDeltaInUnit,
+  formatSignedPct,
+  safeDeltaPct,
+} from './diff';
 
 function makeSnapshot(overrides: Partial<MetricsSnapshot> = {}): MetricsSnapshot {
   const zero = {
@@ -74,6 +80,8 @@ describe('diff pure logic', () => {
   it('formats signed numbers cleanly', () => {
     expect(formatSignedDelta(12.34, 'µs')).toBe('+12.3 µs');
     expect(formatSignedDelta(-5, 'µs')).toBe('-5.0 µs');
+    expect(formatSignedDeltaInUnit(18087.3, 'ms')).toBe('+18.09 ms');
+    expect(formatSignedDeltaInUnit(-250.4, 'µs')).toBe('-250.4 µs');
     expect(formatSignedPct(25)).toBe('+25.0%');
     expect(formatSignedPct(-10.2)).toBe('-10.2%');
   });
