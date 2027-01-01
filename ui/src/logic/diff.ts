@@ -57,6 +57,13 @@ export function formatSignedDelta(value: number, unit: string, digits = 1): stri
   return `${sign}${value.toFixed(digits)} ${unit}`;
 }
 
+export function formatSignedDeltaInUnit(deltaUs: number, unit: 'µs' | 'ms'): string {
+  if (unit === 'ms') {
+    return formatSignedDelta(deltaUs / 1000, 'ms', 2);
+  }
+  return formatSignedDelta(deltaUs, 'µs', 1);
+}
+
 export function formatSignedPct(pct: number): string {
   const sign = pct > 0 ? '+' : '';
   return `${sign}${pct.toFixed(1)}%`;

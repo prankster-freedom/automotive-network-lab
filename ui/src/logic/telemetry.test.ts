@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { MetricsSnapshot } from '../api/types';
-import { appendTelemetryPoint, buildHopBreakdown, formatBytes, formatLatencyUs } from './telemetry';
+import {
+  appendTelemetryPoint,
+  buildHopBreakdown,
+  chooseLatencyUnit,
+  formatBytes,
+  formatLatencyInUnit,
+  formatLatencyUs,
+} from './telemetry';
 
 function makeSnapWithSegments(segP99: [number, number, number, number, number]): MetricsSnapshot {
   const mk = (p99_us: number) => ({
@@ -73,5 +80,13 @@ describe('telemetry pure logic', () => {
     expect(formatLatencyUs(12500)).toEqual({ value: '12.50', unit: 'ms' });
     expect(formatBytes(512)).toBe('512 B');
     expect(formatBytes(2048)).toBe('2.0 KB');
+  });
+
+  it('unifies unit selection across mixed-scale series', () => {
+    expect(chooseLatencyUnit([120, 850, 9999])).toBe('µs');
+    expect(chooseLatencyUnit([120, 7106.4, 10860])).toBe('ms');
+    expect(formatLatencyInUnit(7106.4, 'ms')).toEqual({ value: '7.11', unit: 'ms' });
+    expect(formatLatencyInUnit(0, 'ms')).toEqual({ value: '0.00', unit: 'ms' });
+    expect(formatLatencyInUnit(-5, 'µs')).toEqual({ value: '0.0', unit: 'µs' });
   });
 });

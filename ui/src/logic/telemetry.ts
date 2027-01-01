@@ -60,14 +60,31 @@ export function buildHopBreakdown(snapshot: MetricsSnapshot): HopBreakdownItem[]
   });
 }
 
-export function formatLatencyUs(us: number): { value: string; unit: string } {
-  if (!Number.isFinite(us) || us < 0) {
-    return { value: '0.0', unit: 'µs' };
+export type LatencyUnit = 'µs' | 'ms';
+
+export function chooseLatencyUnit(valuesUs: readonly number[]): LatencyUnit {
+  let maxVal = 0;
+  for (const v of valuesUs) {
+    if (Number.isFinite(v) && v > maxVal) {
+      maxVal = v;
+    }
   }
-  if (us >= 10_000) {
+  return maxVal >= 10_000 ? 'ms' : 'µs';
+}
+
+export function formatLatencyInUnit(us: number, unit: LatencyUnit): { value: string; unit: LatencyUnit } {
+  if (!Number.isFinite(us) || us < 0) {
+    return { value: unit === 'ms' ? '0.00' : '0.0', unit };
+  }
+  if (unit === 'ms') {
     return { value: (us / 1000).toFixed(2), unit: 'ms' };
   }
   return { value: us.toFixed(1), unit: 'µs' };
+}
+
+export function formatLatencyUs(us: number): { value: string; unit: string } {
+  const unit = chooseLatencyUnit([us]);
+  return formatLatencyInUnit(us, unit);
 }
 
 export function formatBytes(bytes: number): string {

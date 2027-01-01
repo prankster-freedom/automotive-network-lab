@@ -57,7 +57,13 @@ function makeSnapshot(runId: string, scenarioId: string, profile: string, mult: 
   };
 }
 
-async function setupContractMock(page: Page) {
+interface MockOptions {
+  delayStartMs?: number;
+  delayPatchMs?: number;
+  failHealthInitially?: boolean;
+}
+
+async function setupContractMock(page: Page, opts: MockOptions = {}) {
   const runs: Array<{
     run_id: string;
     scenario_id: string;
@@ -70,6 +76,7 @@ async function setupContractMock(page: Page) {
     snapshot: ReturnType<typeof makeSnapshot>;
   }> = [];
   let seq = 0;
+  let healthShouldFail = Boolean(opts.failHealthInitially);
 
   await page.addInitScript(() => {
     class MockTelemetryWebSocket {
@@ -92,6 +99,10 @@ async function setupContractMock(page: Page) {
   });
 
   await page.route('**/api/v1/health', async (route) => {
+    if (healthShouldFail) {
+      await route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"offline"}' });
+      return;
+    }
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -146,52 +157,27 @@ async function setupContractMock(page: Page) {
           thresholds: { max_p99_us: 250000, max_loss_rate: 0.05 },
         },
         {
-          scenario_id: 'doip_uds_docan',
-          title: 'C-1 最小 E2E: DoIP → ZCU → UDS / DoCAN (ISO-TP)',
-          description: 'DoIP から ZCU を経由し UDS / DoCAN (ISO-TP) へ中継する診断シナリオ',
-          use_case: 'C-1',
-          topology_kind: 'doip_uds_docan',
-          profile_name: 'NativeBaseline',
-          nodes: [
-            { id: 'tester', role: 'client', protocol_id: 'can_uds_doip', transport_mode: 'doip', local_ip: '127.0.0.10', local_port: 0 },
-            { id: 'ecu', role: 'server', protocol_id: 'can_uds_doip', transport_mode: 'docan_isotp', local_ip: '127.0.0.20', local_port: 0 },
-          ],
-          links: [
-            { id: 'l1', source: 'tester', target: 'ecu', protocol_id: 'can_uds_doip', bandwidth_bps: 100000000, base_delay_us: 120, jitter_us: 20, loss_rate: 0, profile_name: 'NativeBaseline' },
-          ],
-          traffic: {
-            period_us: 5000,
-            message_count: 12,
-            payload_bytes: 32,
-            continuous_interval_ms: 200,
-            seed: 101,
-            clock_strategy: 'virtual',
-            enable_vsomeip_hop: false,
-          },
-          thresholds: { max_p99_us: 500000, max_loss_rate: 0.05 },
-        },
-        {
-          scenario_id: 'b2_qnx_meter_vs_hv_aaos_ivi',
-          title: 'B-2 標準ベンチマーク: 単一 SoC QNX 安全メータ vs Hypervisor VirtIO + AAOS IVI 対比',
-          description: 'QNX 8 RT 安全クラスタ経路と Type-1 Hypervisor + AAOS IVI ゲスト経路の 6 境界遅延を対比',
+          scenario_id: 'b2_canfd_vhal_grpc_aaos',
+          title: 'B-2 拡張ベンチマーク: CAN-FD → Remote VHAL (gRPC) → AAOS IVI 対比',
+          description: '仮想化 AAOS（Trout Remote VHAL 構成）を想定し、Remote VHAL（gRPC）および IN-PROC AIDL 経路を評価',
           use_case: 'B-2',
-          topology_kind: 'b2_qnx_meter_vs_hv_aaos_ivi',
+          topology_kind: 'b2_canfd_vhal_grpc_aaos',
           profile_name: 'AaosVhalCarService',
           nodes: [
-            { id: 'qnx_host_gw', role: 'gateway', protocol_id: 'can_fd_xl', transport_mode: 'can_fd', local_ip: '127.0.0.10', local_port: 0 },
-            { id: 'qnx_safety_cluster', role: 'server', protocol_id: 'avtp_1722', transport_mode: 'ntscf', local_ip: '127.0.0.20', local_port: 0 },
-            { id: 'aaos_ivi_guest', role: 'server', protocol_id: 'avtp_1722', transport_mode: 'ntscf', local_ip: '127.0.0.21', local_port: 0 },
+            { id: 'canfd_vehicle_bus', role: 'client', protocol_id: 'can_fd_xl', transport_mode: 'can_fd', local_ip: '127.0.0.10', local_port: 0 },
+            { id: 'remote_vhal_host', role: 'gateway', protocol_id: 'vhal', transport_mode: 'remote_grpc', local_ip: '127.0.0.1', local_port: 0 },
+            { id: 'aaos_vss_consumer', role: 'server', protocol_id: 'grpc_vss', transport_mode: 'server_stream', local_ip: '127.0.0.1', local_port: 0 },
           ],
           links: [
-            { id: 'l1', source: 'qnx_host_gw', target: 'qnx_safety_cluster', protocol_id: 'avtp_1722', bandwidth_bps: 1000000000, base_delay_us: 25, jitter_us: 5, loss_rate: 0, profile_name: 'Qnx8IoSockRt' },
-            { id: 'l2', source: 'qnx_host_gw', target: 'aaos_ivi_guest', protocol_id: 'avtp_1722', bandwidth_bps: 1000000000, base_delay_us: 90, jitter_us: 30, loss_rate: 0, profile_name: 'AaosVhalCarService' },
+            { id: 'link_canfd_to_vhal', source: 'canfd_vehicle_bus', target: 'remote_vhal_host', protocol_id: 'vhal', bandwidth_bps: 1000000000, base_delay_us: 60, jitter_us: 15, loss_rate: 0, profile_name: 'AaosVhalCarService' },
+            { id: 'link_vhal_to_vss_grpc', source: 'remote_vhal_host', target: 'aaos_vss_consumer', protocol_id: 'grpc_vss', bandwidth_bps: 1000000000, base_delay_us: 80, jitter_us: 20, loss_rate: 0, profile_name: 'AaosVhalCarService' },
           ],
           traffic: {
-            period_us: 12000,
-            message_count: 32,
-            payload_bytes: 64,
-            continuous_interval_ms: 150,
-            seed: 404,
+            period_us: 10000,
+            message_count: 20,
+            payload_bytes: 128,
+            continuous_interval_ms: 180,
+            seed: 405,
             clock_strategy: 'virtual',
             enable_vsomeip_hop: false,
           },
@@ -224,6 +210,33 @@ async function setupContractMock(page: Page) {
           },
           thresholds: { max_p99_us: 500000, max_loss_rate: 0.05 },
         },
+        {
+          scenario_id: 'c2_vss_grpc_mqtt_v2c',
+          title: 'C-2 拡張ベンチマーク: VSS Databroker (gRPC) vs MQTT 5.0 V2C 比較',
+          description: 'COVESA VSS 信号を Kuksa.val v2 互換 gRPC Databroker で集約し MQTT 5.0 V2C 経路と対比',
+          use_case: 'C-2',
+          topology_kind: 'c2_vss_grpc_mqtt_v2c',
+          profile_name: 'NativeBaseline',
+          nodes: [
+            { id: 'vss_grpc_databroker', role: 'client', protocol_id: 'grpc_vss', transport_mode: 'server_stream', local_ip: '127.0.0.1', local_port: 0 },
+            { id: 'tcu_v2c_bridge', role: 'gateway', protocol_id: 'vss_mqtt', transport_mode: 'mqtt5_loopback', local_ip: '127.0.0.1', local_port: 0 },
+            { id: 'v2c_cloud_broker', role: 'server', protocol_id: 'vss_mqtt', transport_mode: 'mqtt5_loopback', local_ip: '127.0.0.1', local_port: 0 },
+          ],
+          links: [
+            { id: 'link_vss_grpc', source: 'vss_grpc_databroker', target: 'tcu_v2c_bridge', protocol_id: 'grpc_vss', bandwidth_bps: 1000000000, base_delay_us: 50, jitter_us: 10, loss_rate: 0, profile_name: 'NativeBaseline' },
+            { id: 'link_tcu_mqtt5', source: 'tcu_v2c_bridge', target: 'v2c_cloud_broker', protocol_id: 'vss_mqtt', bandwidth_bps: 20000000, base_delay_us: 400, jitter_us: 60, loss_rate: 0, profile_name: 'NativeBaseline' },
+          ],
+          traffic: {
+            period_us: 10000,
+            message_count: 16,
+            payload_bytes: 128,
+            continuous_interval_ms: 180,
+            seed: 808,
+            clock_strategy: 'virtual',
+            enable_vsomeip_hop: false,
+          },
+          thresholds: { max_p99_us: 500000, max_loss_rate: 0.05 },
+        },
       ]),
     });
   });
@@ -250,13 +263,16 @@ async function setupContractMock(page: Page) {
       return;
     }
     if (method === 'POST') {
+      if (opts.delayStartMs) {
+        await new Promise((r) => setTimeout(r, opts.delayStartMs));
+      }
       const body = route.request().postDataJSON() as {
         scenario_id: string;
         profile_name: string;
       };
       seq += 1;
       const runId = `run-${seq}-${body.scenario_id}`;
-      const mult = body.profile_name === 'NativeBaseline' ? 1.0 : 2.35;
+      const mult = body.scenario_id === 'c1_h3_vs_tcp_sovd_pqc_diag' ? (body.profile_name === 'NativeBaseline' ? 60 : 95) : body.profile_name === 'NativeBaseline' ? 1.0 : 2.35;
       const snap = makeSnapshot(runId, body.scenario_id, body.profile_name, mult);
       runs.push({
         run_id: runId,
@@ -285,11 +301,34 @@ async function setupContractMock(page: Page) {
   });
 
   await page.route('**/api/v1/runs/*/impairment', async (route) => {
+    if (opts.delayPatchMs) {
+      await new Promise((r) => setTimeout(r, opts.delayPatchMs));
+    }
     const body = route.request().postDataJSON();
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify(body),
+    });
+  });
+
+  await page.route('**/api/v1/runs/*/artifacts', async (route) => {
+    const url = route.request().url();
+    const match = url.match(/\/runs\/([^/]+)\/artifacts/);
+    const runId = match ? match[1] : 'run-1';
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        run_id: runId,
+        output_dir: `work/runs/${runId}`,
+        artifacts: [
+          { name: 'summary.json', path: `work/runs/${runId}/summary.json`, download_url: `/api/v1/runs/${runId}/artifacts/summary.json`, size_bytes: 2148, exists: true },
+          { name: 'metrics.csv', path: `work/runs/${runId}/metrics.csv`, download_url: `/api/v1/runs/${runId}/artifacts/metrics.csv`, size_bytes: 842, exists: true },
+          { name: 'capture.pcapng', path: `work/runs/${runId}/capture.pcapng`, download_url: `/api/v1/runs/${runId}/artifacts/capture.pcapng`, size_bytes: 4096, exists: true },
+          { name: 'trace.pftrace', path: `work/runs/${runId}/trace.pftrace`, download_url: `/api/v1/runs/${runId}/artifacts/trace.pftrace`, size_bytes: 3584, exists: true },
+        ],
+      }),
     });
   });
 
@@ -359,8 +398,19 @@ async function setupContractMock(page: Page) {
   });
 
   return {
-    pushTelemetry: async (runId: string, profile: string, mult: number, extraDelayUs: number) => {
-      const snap = makeSnapshot(runId, 'canfd_zcu_1722_someip', profile, mult);
+    setHealthOnline: () => {
+      healthShouldFail = false;
+    },
+    pushTelemetry: async (
+      runId: string,
+      scenarioId: string,
+      profile: string,
+      mult: number,
+      extraDelayUs: number,
+      stageEnabled: [boolean, boolean, boolean, boolean] = [true, true, true, true],
+      status: 'running' | 'completed' | 'stopped' | 'error' = 'running',
+    ) => {
+      const snap = makeSnapshot(runId, scenarioId, profile, mult);
       await page.evaluate(
         ({ payload }) => {
           const ws = (window as unknown as { __anlMockWs?: { onmessage?: (ev: { data: string }) => void } }).__anlMockWs;
@@ -370,14 +420,14 @@ async function setupContractMock(page: Page) {
           payload: {
             type: 'telemetry',
             run_id: runId,
-            status: 'running',
+            status,
             timestamp_ms: Date.now(),
             snapshot: snap,
             impairment: {
               extra_delay_us: extraDelayUs,
               jitter_us: 0,
               loss_rate: 0,
-              stage_enabled: [true, true, true, true],
+              stage_enabled: stageEnabled,
             },
           },
         },
@@ -386,58 +436,96 @@ async function setupContractMock(page: Page) {
   };
 }
 
-test('E2E ワークベンチ: 実行・動的障害注入・比較・アーティファクト・Light/Dark 切替', async ({ page }) => {
+test('E2E ワークベンチ: 実行・フォーカス維持・単位統一・成果物導線・レスポンシブ確認', async ({ page }) => {
   const mock = LIVE_API ? null : await setupContractMock(page);
   const targetUrl = LIVE_API ? `/?api=${encodeURIComponent(LIVE_API)}` : '/';
 
   await page.goto(targetUrl);
   await expect(page.getByTestId('engine-status')).toContainText('Engine Connected');
-  await expect(page.getByTestId('scenario-select')).toBeVisible();
+  await expect(page.getByTestId('app-version')).toBeVisible();
   await expect(page.getByTestId('scenario-summary')).toContainText('A-1');
   await expect(page.getByTestId('scenario-summary')).toContainText('ecu_ctrl (can_fd_xl)');
 
-  // Tier 3 シナリオへ切替時にトポロジ構成サマリーが更新されることを確認し、A-1 へ戻す
   if (mock) {
-    await page.getByTestId('scenario-select').selectOption('c1_h3_vs_tcp_sovd_pqc_diag');
-    await expect(page.getByTestId('scenario-summary')).toContainText('ota_cloud_client (http3_quic)');
+    await page.getByTestId('scenario-select').selectOption('b2_canfd_vhal_grpc_aaos');
+    await expect(page.getByTestId('scenario-summary')).toContainText('remote_vhal_host (vhal)');
+    await page.getByTestId('scenario-select').selectOption('c2_vss_grpc_mqtt_v2c');
+    await expect(page.getByTestId('scenario-summary')).toContainText('vss_grpc_databroker (grpc_vss)');
     await page.getByTestId('scenario-select').selectOption('canfd_zcu_1722_someip');
   }
 
-  // 1本目: NativeBaseline で実行開始 → テレメトリ受信 → 動的障害注入 → 停止
+  // 1本目開始 → 実行中は開始条件フォームがロックされること（Issue #11）
   await page.getByTestId('start-run-btn').click();
   await expect(page.getByTestId('run-status')).toContainText('running');
+  await expect(page.getByTestId('scenario-select')).toBeDisabled();
+  await expect(page.getByTestId('profile-select')).toBeDisabled();
+  await expect(page.getByTestId('clock-select')).toBeDisabled();
+  await expect(page.getByTestId('seed-input')).toBeDisabled();
 
+  // 1点目受信で SVG マーカーが描画されること（Issue #10）
   if (mock) {
-    await mock.pushTelemetry('run-1-canfd_zcu_1722_someip', 'NativeBaseline', 1.0, 0);
-    await mock.pushTelemetry('run-1-canfd_zcu_1722_someip', 'NativeBaseline', 1.15, 250);
+    await mock.pushTelemetry('run-1-canfd_zcu_1722_someip', 'canfd_zcu_1722_someip', 'NativeBaseline', 1.0, 0);
+    await expect(page.getByTestId('chart-marker-p99')).toBeVisible();
+    if (CAPTURE_GALLEY) {
+      await page.screenshot({ path: `${GALLEY_DIR}/workbench-1point-light-1440.png`, fullPage: true });
+    }
+
+    // フォーカス維持 & input 即時ラベル更新 & トグル巻き戻り防止（Issue #9）
+    const delaySlider = page.getByTestId('delay-slider');
+    await delaySlider.focus();
+    await delaySlider.evaluate((el) => {
+      const inp = el as HTMLInputElement;
+      inp.value = '1250';
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await expect(page.locator('#lbl-delay-val')).toHaveText('1.25 ms');
+    await mock.pushTelemetry('run-1-canfd_zcu_1722_someip', 'canfd_zcu_1722_someip', 'NativeBaseline', 1.15, 0);
+    const activeIdAfterWs = await page.evaluate(() => document.activeElement?.id ?? '');
+    expect(activeIdAfterWs).toBe('rng-delay');
+
+    const stageBToggle = page.locator('input[data-stage-idx="1"]');
+    await stageBToggle.uncheck();
+    await expect(stageBToggle).not.toBeChecked();
+    await delaySlider.dispatchEvent('change');
   } else {
     await page.waitForTimeout(450);
   }
 
-  // 動的障害注入 PATCH（スライダ & ステージトグル）
-  await page.getByTestId('delay-slider').fill('500');
-  await page.getByTestId('delay-slider').dispatchEvent('change');
-  await page.locator('input[data-stage-idx="1"]').uncheck();
-
   await page.getByTestId('stop-run-btn').click();
+  await expect(page.getByTestId('scenario-select')).toBeEnabled();
   await expect(page.getByTestId('artifact-list')).toContainText('capture.pcapng');
-  await expect(page.getByTestId('artifact-list')).toContainText('trace.pftrace');
+  await expect(page.getByTestId('copy-path-btn').first()).toBeVisible();
 
-  // 2本目: AaosVhalCarService へ差し替え実行 → 停止 → 差分比較
+  // 2本目（AaosVhalCarService）で比較 → 同一ラン比較不可・過去ラン成果物再参照確認（Issue #11, #12）
   await page.getByTestId('profile-select').selectOption('AaosVhalCarService');
   await page.getByTestId('start-run-btn').click();
   if (mock) {
-    await mock.pushTelemetry('run-2-canfd_zcu_1722_someip', 'AaosVhalCarService', 2.0, 500);
-    await mock.pushTelemetry('run-2-canfd_zcu_1722_someip', 'AaosVhalCarService', 2.35, 500);
-    await mock.pushTelemetry('run-2-canfd_zcu_1722_someip', 'AaosVhalCarService', 2.6, 500);
+    await mock.pushTelemetry('run-2-canfd_zcu_1722_someip', 'canfd_zcu_1722_someip', 'AaosVhalCarService', 2.0, 500);
+    await mock.pushTelemetry('run-2-canfd_zcu_1722_someip', 'canfd_zcu_1722_someip', 'AaosVhalCarService', 2.35, 500);
+    await mock.pushTelemetry('run-2-canfd_zcu_1722_someip', 'canfd_zcu_1722_someip', 'AaosVhalCarService', 2.6, 500);
   } else {
     await page.waitForTimeout(450);
   }
   await page.getByTestId('stop-run-btn').click();
+  await expect(page.getByTestId('run-status')).toContainText('stopped');
+  await expect(page.getByTestId('scenario-select')).toBeEnabled();
+  await expect(page.getByTestId('candidate-select').locator('option')).toHaveCount(3);
 
+  await page.getByTestId('baseline-select').selectOption('run-1-canfd_zcu_1722_someip');
+  await page.getByTestId('candidate-select').selectOption('run-1-canfd_zcu_1722_someip');
+  await expect(page.getByTestId('compare-btn')).toBeDisabled();
+
+  await page.getByTestId('candidate-select').selectOption('run-2-canfd_zcu_1722_someip');
+  await expect(page.getByTestId('compare-btn')).toBeEnabled();
   await page.getByTestId('compare-btn').click();
   await expect(page.locator('table.data-table')).toBeVisible();
   await expect(page.locator('table.data-table')).toContainText('全体 (T5-T0)');
+
+  // 過去ラン (run-1) のアーティファクトを再取得できること（Issue #12）
+  if (mock) {
+    await page.getByTestId('artifact-run-select').selectOption('run-1-canfd_zcu_1722_someip');
+    await expect(page.getByTestId('artifact-list')).toContainText('run-1-canfd_zcu_1722_someip/capture.pcapng');
+  }
 
   // 水平はみ出しゼロ確認（1440px）
   const overflowDesktop = await page.evaluate(
@@ -458,14 +546,70 @@ test('E2E ワークベンチ: 実行・動的障害注入・比較・アーテ�
     await page.screenshot({ path: `${GALLEY_DIR}/workbench-dark-1440.png`, fullPage: true });
   }
 
-  // 狭幅 900px レスポンシブ確認
-  await page.setViewportSize({ width: 900, height: 900 });
-  const overflowNarrow = await page.evaluate(
+  // 中幅 1024px 2 列レイアウト確認（Issue #13）
+  await page.setViewportSize({ width: 1024, height: 900 });
+  const overflow1024 = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
-  expect(overflowNarrow).toBeLessThanOrEqual(1);
+  expect(overflow1024).toBeLessThanOrEqual(1);
+  if (CAPTURE_GALLEY) {
+    await page.screenshot({ path: `${GALLEY_DIR}/workbench-dark-1024.png`, fullPage: true });
+  }
 
+  // 狭幅 900px 2 列レスポンシブ確認
+  await page.setViewportSize({ width: 900, height: 900 });
+  const overflow900 = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow900).toBeLessThanOrEqual(1);
   if (CAPTURE_GALLEY) {
     await page.screenshot({ path: `${GALLEY_DIR}/workbench-dark-900.png`, fullPage: true });
+  }
+
+  // モバイル狭幅 420px 1 列レスポンシブ確認
+  await page.setViewportSize({ width: 420, height: 900 });
+  const overflow420 = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow420).toBeLessThanOrEqual(1);
+  if (CAPTURE_GALLEY) {
+    await page.screenshot({ path: `${GALLEY_DIR}/workbench-dark-420.png`, fullPage: true });
+  }
+});
+
+test('E2E ワークベンチ: 未接続時の再接続導線と大遅延 ms 単位統一', async ({ page }) => {
+  if (LIVE_API) {
+    test.skip();
+    return;
+  }
+  const mock = await setupContractMock(page, { failHealthInitially: true });
+  await page.goto('/');
+
+  await expect(page.getByTestId('engine-status')).toContainText('Engine Disconnected');
+  await expect(page.getByTestId('reconnect-btn')).toBeVisible();
+  if (CAPTURE_GALLEY) {
+    await page.screenshot({ path: `${GALLEY_DIR}/workbench-disconnected-light-1440.png`, fullPage: true });
+  }
+
+  mock.setHealthOnline();
+  await page.getByTestId('reconnect-btn').click();
+  await expect(page.getByTestId('engine-status')).toContainText('Engine Connected');
+
+  // 大遅延シナリオ (C-1) を 2 本比較し、ホップ内訳・比較表・重ね合わせがすべて ms 統一されることを確認
+  await page.getByTestId('scenario-select').selectOption('c1_h3_vs_tcp_sovd_pqc_diag');
+  await page.getByTestId('start-run-btn').click();
+  await mock.pushTelemetry('run-1-c1_h3_vs_tcp_sovd_pqc_diag', 'c1_h3_vs_tcp_sovd_pqc_diag', 'NativeBaseline', 60, 0);
+  await page.getByTestId('stop-run-btn').click();
+
+  await page.getByTestId('profile-select').selectOption('AaosVhalCarService');
+  await page.getByTestId('start-run-btn').click();
+  await mock.pushTelemetry('run-2-c1_h3_vs_tcp_sovd_pqc_diag', 'c1_h3_vs_tcp_sovd_pqc_diag', 'AaosVhalCarService', 95, 0);
+  await page.getByTestId('stop-run-btn').click();
+
+  await page.getByTestId('compare-btn').click();
+  await expect(page.locator('#compare-table-caption')).toContainText('単位: ms');
+  await expect(page.locator('#hop-breakdown-slot')).not.toContainText('µs');
+  if (CAPTURE_GALLEY) {
+    await page.screenshot({ path: `${GALLEY_DIR}/workbench-ms-compare-light-1440.png`, fullPage: true });
   }
 });
