@@ -1,6 +1,6 @@
 # 作業計画書: automotive-network-lab 仕様策定・環境構築
 
-最終更新: 2027-01-01 08:47 JST  
+最終更新: 2027-01-01 21:20 JST  
 対象リポジトリ: https://github.com/prankster-freedom/automotive-network-lab  
 参照ナレッジベース: https://github.com/prankster-freedom/prankster-freedom-knowledgebase（`main` ブランチ）
 
@@ -20,7 +20,7 @@
 | テスト・可視化 UI                        | **Node.js 26 LTS + TypeScript + Vite**（ヘッドレス C/C++ エンジンとは REST / WebSocket / JSON 境界で分離）                                                             |
 | OS・仮想化層の性能影響模擬               | アプローチ C 第 1 段階として、初版は 4 段直列 `Platform Profile`（統計・状態モデル注入＋デュアルクロック）を組み込み、将来 Ubuntu で実測較正                           |
 | 図解・ドキュメント化                     | **Mermaid / PlantUML** を基本とし、**Lucivo** 互換・外部サイドカー JSON（`<文書名>.lucivo-layout.json`）で配置管理                                                    |
-| ブランチ運用（`0.y.z`）                  | **`main` + `canary` + `feature/*`（および `fix/*`）の 2 段階運用**（PR #14 より Canary プレリリース自動配布を導入済み）                                              |
+| ブランチ運用（`0.y.z`）                  | **`main` + `canary`（短期） + `feature/*`（および `fix/*`）の 2 段階運用**（`release.yml` / `canary-release.yml` 自動配布・`vcpkg.json` 単一版参照導入済み）        |
 | リポジトリ可視性                         | `public`（GitHub Actions `windows-latest` 無制限利用可）                                                                                                               |
 | 利用 AI ツール・契約形態                 | **Antigravity（Pro / Ultra）** ＋ **Claude Code** 併用                                                                                                                 |
 
@@ -33,32 +33,35 @@
 
 ## 4. 全体フェーズと進捗
 
-| フェーズ                                      | 担当         | 内容                                                                                                                               | 状態                       | 成果物                                                                                                                            |
-| :-------------------------------------------- | :----------- | :--------------------------------------------------------------------------------------------------------------------------------- | :------------------------- | :-------------------------------------------------------------------------------------------------------------------------------- |
-| **Phase 0: リポジトリ初期整備**               | 開発環境     | `remote-board`（orphan）作成、`main` への共通ルール・スキル一式移植                                                              | **完了**                   | `main` (`b62e511`), `remote-board:plan.md`                                                                                        |
-| **Phase 1: 調査設計・DR プロンプト作成**      | 開発環境     | 初期スコープ案と Deep Research 用プロンプト（DR-1 / DR-2 / DR-3）の作成                                                            | **完了**                   | `remote-board:phase1-scope.md`, `remote-board:deep-research-prompts.md`                                                           |
-| **Phase 2: 広域サーベイ**                     | 広域調査     | DR-1 / DR-2 / DR-3 を 3 本別々に実行し `feature/web-investigation` へ格納                                                          | **完了**                   | `feature/web-investigation` (`ce3b15c`): `DR-1.md`〜`DR-3.md`                                                                     |
-| **Phase 3: 結果統合・補完調査・仕様確定**     | 開発環境     | DR 結果と既存ナレッジ統合、規格/GitHub/vcpkg 一次検証、具体仕様書初版（SRS・ADS・`AGENTS.repo.md`）策定                          | **完了**                   | `main` (`61c7284`, PR #1 Rebase マージ済)                                                                                         |
-| **Phase 4: 実装開始（MVP: Tier 1）**          | 開発環境     | コア基盤・Tier 1 プロトコル・REST/WS 制御サーバー・TypeScript UI MVP・DTP 設計/校正・CI 整備                                      | **完了**                   | `main` (`92a51b0`, PR #2 / #3 / #4 Rebase マージ済)                                                                               |
-| **Phase 5: Tier 2 プロトコル拡張**            | 開発環境     | Fast DDS `3.6.3`・Zenoh `1.10.2`・ASAM SOVD/SOVD2UDS・XCPlite `V2.5.0`・4 種図解・標準シナリオ `A-2`/`B-1`                         | **完了**                   | `main` (`e56dffc`, PR #5 Rebase マージ済, Run `#52982062649` PASS)                                                                |
-| **Phase 6: Tier 3 セキュリティ・V2C 拡張**    | 開発環境     | OpenSSL `3.5.10` SecOC/PQC・`ngtcp2`/`nghttp3` HTTP/3・VSS/uProtocol/`paho-mqttpp3`・バスモデル・`B-2`/`C-1`/`C-2`                 | **完了**                   | `main` (`d15d8db`, PR #6 Rebase マージ済, Run `#52988179211` PASS)                                                                |
-| **Phase 6 補完: 品質監査・UI 拡張・L4 準備**  | 開発環境     | L0 自動監査 `tools/audit_repo.cjs`・CI 重複抑止・UI トポロジ構成表示・L4 目視サンプル出力対応                                      | **完了**                   | `main` (`3013789`, PR #7 Rebase マージ済, Run `#52993611632` PASS, `user-review-items.md` 作成済)                                 |
-| **Phase 7: gRPC/vHAL・UI 修正・Canary 公開**  | 開発環境     | COVESA VSS gRPC Databroker・AAOS vHAL リファレンス実装・4 種図解・`B-2'`/`C-2'`・UI 修正（Issue `#9`〜`#13`）・Canary 配布基盤    | **完了（`canary` 公開済）**| `canary` (`0c54669`, PR #14 FF 統合済, Run `#53033163313` PASS, Canary `v0.1.270101315`)                                          |
-| **Phase 8（次期フォーク）: Tier 4 Ubuntu 対応** | 後続フォーク | Ubuntu 24.04+（WSL2 含む）・SocketCAN/vcan・実機較正・`tc netem`・`msquic` オプション拡張                                          | **未着手**                 | Canary 実機確認・`main` への正式リリース PR 後に別ブランチ/フォークで着手                                                         |
+| フェーズ                                        | 担当         | 内容                                                                                                                                    | 状態         | 成果物                                                                                                                |
+| :---------------------------------------------- | :----------- | :-------------------------------------------------------------------------------------------------------------------------------------- | :----------- | :-------------------------------------------------------------------------------------------------------------------- |
+| **Phase 0: リポジトリ初期整備**                 | 開発環境     | `remote-board`（orphan）作成、`main` への共通ルール・スキル一式移植                                                                   | **完了**     | `main` (`b62e511`), `remote-board:plan.md`                                                                            |
+| **Phase 1: 調査設計・DR プロンプト作成**        | 開発環境     | 初期スコープ案と Deep Research 用プロンプト（DR-1 / DR-2 / DR-3）の作成                                                                 | **完了**     | `remote-board:phase1-scope.md`, `remote-board:deep-research-prompts.md`                                               |
+| **Phase 2: 広域サーベイ**                       | 広域調査     | DR-1 / DR-2 / DR-3 を 3 本別々に実行し `feature/web-investigation` へ格納                                                               | **完了**     | `feature/web-investigation` (`ce3b15c`): `DR-1.md`〜`DR-3.md`                                                         |
+| **Phase 3: 結果統合・補完調査・仕様確定**       | 開発環境     | DR 結果と既存ナレッジ統合、規格/GitHub/vcpkg 一次検証、具体仕様書初版（SRS・ADS・`AGENTS.repo.md`）策定                               | **完了**     | `main` (`61c7284`, PR #1 Rebase マージ済)                                                                             |
+| **Phase 4: 実装開始（MVP: Tier 1）**            | 開発環境     | コア基盤・Tier 1 プロトコル・REST/WS 制御サーバー・TypeScript UI MVP・DTP 設計/校正・CI 整備                                           | **完了**     | `main` (`92a51b0`, PR #2 / #3 / #4 Rebase マージ済)                                                                   |
+| **Phase 5: Tier 2 プロトコル拡張**              | 開発環境     | Fast DDS `3.6.3`・Zenoh `1.10.2`・ASAM SOVD/SOVD2UDS・XCPlite `V2.5.0`・4 種図解・標準シナリオ `A-2`/`B-1`                              | **完了**     | `main` (`e56dffc`, PR #5 Rebase マージ済, Run `#52982062649` PASS)                                                    |
+| **Phase 6: Tier 3 セキュリティ・V2C 拡張**      | 開発環境     | OpenSSL `3.5.10` SecOC/PQC・`ngtcp2`/`nghttp3` HTTP/3・VSS/uProtocol/`paho-mqttpp3`・バスモデル・`B-2`/`C-1`/`C-2`                      | **完了**     | `main` (`d15d8db`, PR #6 Rebase マージ済, Run `#52988179211` PASS)                                                    |
+| **Phase 6 補完: 品質監査・UI 拡張・L4 準備**    | 開発環境     | L0 自動監査 `tools/audit_repo.cjs`・CI 重複抑止・UI トポロジ構成表示・L4 目視サンプル出力対応                                           | **完了**     | `main` (`3013789`, PR #7 Rebase マージ済, Run `#52993611632` PASS, `user-review-items.md` 作成済)                     |
+| **Phase 7: gRPC/vHAL・UI 修正・`v0.2.0` 公開**  | 開発環境     | COVESA VSS gRPC Databroker・AAOS vHAL・UI 修正（Issue `#9`〜`#13` 全件クローズ）・単一版参照・`release.yml`/`canary-release.yml` 整備 | **完了**     | `main` (`7be9913`, PR #14〜#17 統合済, Official `v0.2.0` / 追従 Canary `v0.2.270101885` 公開済)                       |
+| **Phase 8（次期フォーク）: Tier 4 Ubuntu 対応** | 後続フォーク | Ubuntu 24.04+（WSL2 含む）・SocketCAN/vcan・実機較正・`tc netem`・`msquic` オプション拡張                                               | **未着手**   | 次期開発ブランチ（`canary` 新設またはフォーク）で着手                                                                 |
 
 ## 5. マージ済み PR 履歴
 
-| PR    | 統合先   | 内容                                                                          | SHA       | CI Run（最終通過）                                                                                                                                                                   |
-| :---- | :------- | :---------------------------------------------------------------------------- | :-------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| PR #1 | `main`   | Phase 3 調査統合・SRS/ADS/規約・仕様策定                                      | `61c7284` | —（文書・仕様フェーズ）                                                                                                                                                              |
-| PR #2 | `main`   | Step 4-2 ビルド骨格・コア基盤 4 モジュール・L1/L2・Windows CI                 | `0664c01` | [Run #52918817926](https://github.com/prankster-freedom/automotive-network-lab/actions/runs/52918817926)                                                                             |
-| PR #3 | `main`   | Step 4-3 Gateway 層・Tier 1 プロトコル（CAN/UDS/DoIP, SOME/IP, 1722）         | `f33de15` | [Run #52946142379](https://github.com/prankster-freedom/automotive-network-lab/actions/runs/52946142379)                                                                             |
-| PR #4 | `main`   | Step 4-4 E2E ワークベンチ・REST/WS 制御サーバー・TypeScript UI・DTP           | `92a51b0` | [Run #52971577389](https://github.com/prankster-freedom/automotive-network-lab/actions/runs/52971577389)（6m16s）                                                                     |
-| PR #5 | `main`   | Phase 5 Tier 2（Fast DDS・Zenoh・SOVD2UDS・XCPlite・`A-2`/`B-1`）             | `e56dffc` | [Run #52982062649](https://github.com/prankster-freedom/automotive-network-lab/actions/runs/52982062649)（25m / 初回キャッシュ生成）                                                  |
-| PR #6 | `main`   | Phase 6 Tier 3（SecOC/PQC・HTTP/3 QUIC・VSS/uProtocol/MQTT5・`B-2`/`C-1`/`C-2`） | `d15d8db` | [Run #52988179211](https://github.com/prankster-freedom/automotive-network-lab/actions/runs/52988179211)（30m57s / Tier 3 キャッシュ生成）                                            |
-| PR #7 | `main`   | L0 リポジトリ監査・CI 重複起動抑止・UI トポロジ表示・L4 サンプル出力          | `3013789` | [Run #52993611632](https://github.com/prankster-freedom/automotive-network-lab/actions/runs/52993611632)（5m45s / キャッシュヒット）                                                  |
-| PR #8 | `main`   | 初版 `v0.1.0` リリース（`README.md` 版・リリースノート確定）                  | `e4fc349` | [Run #53012458093](https://github.com/prankster-freedom/automotive-network-lab/actions/runs/53012458093)（5m37s） / [Release v0.1.0](https://github.com/prankster-freedom/automotive-network-lab/releases/tag/v0.1.0) |
-| PR #14 | `canary` | gRPC（VSS Databroker）・AAOS vHAL リファレンス・UI 修正・Canary 配布基盤      | `0c54669` | [Run #53033163313](https://github.com/prankster-freedom/automotive-network-lab/actions/runs/53033163313) / [Canary v0.1.270101315](https://github.com/prankster-freedom/automotive-network-lab/releases/tag/automotive-network-lab-canary-v0.1.270101315) |
+| PR     | 統合先   | 内容                                                                           | SHA       | CI Run（最終通過）                                                                                                                                                                                                           |
+| :----- | :------- | :----------------------------------------------------------------------------- | :-------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PR #1  | `main`   | Phase 3 調査統合・SRS/ADS/規約・仕様策定                                       | `61c7284` | —（文書・仕様フェーズ）                                                                                                                                                                                                      |
+| PR #2  | `main`   | Step 4-2 ビルド骨格・コア基盤 4 モジュール・L1/L2・Windows CI                  | `0664c01` | [Run #52918817926](https://github.com/prankster-freedom/automotive-network-lab/actions/runs/52918817926)                                                                                                                     |
+| PR #3  | `main`   | Step 4-3 Gateway 層・Tier 1 プロトコル（CAN/UDS/DoIP, SOME/IP, 1722）          | `f33de15` | [Run #52946142379](https://github.com/prankster-freedom/automotive-network-lab/actions/runs/52946142379)                                                                                                                     |
+| PR #4  | `main`   | Step 4-4 E2E ワークベンチ・REST/WS 制御サーバー・TypeScript UI・DTP            | `92a51b0` | [Run #52971577389](https://github.com/prankster-freedom/automotive-network-lab/actions/runs/52971577389)（6m16s）                                                                                                             |
+| PR #5  | `main`   | Phase 5 Tier 2（Fast DDS・Zenoh・SOVD2UDS・XCPlite・`A-2`/`B-1`）              | `e56dffc` | [Run #52982062649](https://github.com/prankster-freedom/automotive-network-lab/actions/runs/52982062649)（25m / 初回キャッシュ生成）                                                                                          |
+| PR #6  | `main`   | Phase 6 Tier 3（SecOC/PQC・HTTP/3 QUIC・VSS/uProtocol/MQTT5・`B-2`/`C-1`/`C-2`） | `d15d8db` | [Run #52988179211](https://github.com/prankster-freedom/automotive-network-lab/actions/runs/52988179211)（30m57s / Tier 3 キャッシュ生成）                                                                                    |
+| PR #7  | `main`   | L0 リポジトリ監査・CI 重複起動抑止・UI トポロジ表示・L4 サンプル出力           | `3013789` | [Run #52993611632](https://github.com/prankster-freedom/automotive-network-lab/actions/runs/52993611632)（5m45s / キャッシュヒット）                                                                                          |
+| PR #8  | `main`   | 初版 `v0.1.0` リリース（`README.md` 版・リリースノート確定）                   | `e4fc349` | [Run #53012458093](https://github.com/prankster-freedom/automotive-network-lab/actions/runs/53012458093)（5m37s） / [Release v0.1.0](https://github.com/prankster-freedom/automotive-network-lab/releases/tag/v0.1.0)         |
+| PR #14 | `canary` | gRPC（VSS Databroker）・AAOS vHAL リファレンス・UI 修正・Canary 配布基盤       | `0c54669` | [Run #53033163313](https://github.com/prankster-freedom/automotive-network-lab/actions/runs/53033163313) / [Canary Run #53049149303](https://github.com/prankster-freedom/automotive-network-lab/actions/runs/53049149303)      |
+| PR #15 | `canary` | 単一版定義 `vcpkg.json` 参照同期・`release.yml`・`release-body.cjs`・変更検知 | `1075374` | [Run #53115817146](https://github.com/prankster-freedom/automotive-network-lab/actions/runs/53115817146)（6m46s） / [Canary Run #53116568687](https://github.com/prankster-freedom/automotive-network-lab/actions/runs/53116568687)（6m25s） |
+| PR #16 | `main`   | `canary` 昇格（4 論理単位コミット整理・ツリー完全一致検証・Issue `#9`〜`#13` 解消） | `5ed577b` | [Run #53117368016](https://github.com/prankster-freedom/automotive-network-lab/actions/runs/53117368016)（1h12m12s） / `Release` スキップ [Run #53125057722](https://github.com/prankster-freedom/automotive-network-lab/actions/runs/53125057722) |
+| PR #17 | `main`   | `chore(release): automotive-network-lab v0.2.0`（版・文書 3 ファイルのみ）     | `7be9913` | [Run #53125137140](https://github.com/prankster-freedom/automotive-network-lab/actions/runs/53125137140)（L0 30s / 重量テスト skip） / [Release v0.2.0](https://github.com/prankster-freedom/automotive-network-lab/releases/tag/automotive-network-lab-v0.2.0) / [Canary v0.2.270101885](https://github.com/prankster-freedom/automotive-network-lab/releases/tag/automotive-network-lab-canary-v0.2.270101885) |
 
 ## 6. 実証済み技術知見（Phase 4〜6 集約）
 
@@ -82,11 +85,12 @@
   - **時刻軸とパイプライン**:
     - 実時間（`SteadyNowNs`）で計測した QUIC ホップと仮想時間（`VirtualClockStrategy`）の下流 DoIP/UDS ホップを同一 `PlatformPipeline` へ流す際は、相対遅延を保持したまま仮想時刻軸へ写像する必要がある。
     - `AaosVhalCarService` プリセットは Stage B に VHAL 100 Hz（10 ms 最小間隔）フィルタを持つため、複数信号トラフィック時は各パケットに固有 `signal_id` と物理到着時刻 `t1_bus_rx_ns` を渡す。
-  - **Phase 7（gRPC / vHAL・Canary 基盤）**:
-    - `vcpkg.json` の feature 名は英小文字・数字・ハイフンのみ許容のため `grpc-vhal` を使用。
+  - **Phase 7（gRPC / vHAL・`v0.2.0` 正式リリース基盤）**:
+    - `vcpkg.json` の feature 名は英小文字・数字・ハイフンのみ許容のため `grpc-vhal` を使用。`CMakeLists.txt` と `ui/vite.config.ts`（`with { type: 'json' }`）から `vcpkg.json` の `version-semver` を単一参照化済み。
     - Windows + Ninja + `VERBATIM` では `protoc` の `--plugin=protoc-gen-grpc=$<TARGET_FILE:...>` に内側クォートを付けないこと（付けるとパス不正エラー）。
-    - `grpc` / `protobuf` の Windows 初回ソースビルドは約 70〜118 分（`timeout-minutes: 150` 設定）。`actions/cache/restore@v6` と Configure 直後の `actions/cache/save@v6`（`if: always()`）へ分離し、`refs/heads/canary` に 1,281 MB の vcpkg キャッシュと 32 MB の npm キャッシュを保存済み。
-    - PR #14 の `canary` 統合ではデフォルトブランチ（`main`）以外への統合のため Issue `#9`〜`#13` は自動クローズされず、修正・検証済みコメントを追記してオープン維持中（`main` 統合時にクローズ予定）。
+    - `grpc` / `protobuf` の Windows 初回ソースビルドは約 70〜118 分（`timeout-minutes: 150` 設定）。`actions/cache/restore@v6` と Configure 直後の `actions/cache/save@v6`（`if: always()`）へ分離し、`refs/heads/main` に 1,282 MB の vcpkg キャッシュを保存済み（後続の追従 Canary ビルドは 4 分 14 秒で完了）。
+    - `ci.yml` の `changes` ジョブで文書・`vcpkg.json` 版番号のみの変更時は重量テストを自動スキップ（PR #17 で `L0 Static` 30 秒・重量テスト 2 ジョブ skip を実証済み）。
+    - `canary` → `main` 昇格 PR #16 統合により Issue `#9`〜`#13` は全件 `CLOSED`、旧 `0.1.*` Canary も自動削除済み。
 
 ## 7. Phase 7 確認環境とツール実測バージョン（セキュリティ情報非露出）
 
@@ -94,13 +98,15 @@
 
 | 確認環境 | OS / イメージ | 主要ツール・実測バージョン | 確認内容 |
 | :------- | :------------ | :--------------------------- | :------- |
-| GitHub Actions クラウド Windows（`windows-latest`） | Microsoft Windows Server 2025（`windows-2025-vs2026` `20261213.340.1`） | SDK/UCRT `10.0.26100.0`、VS `18.0`（MSVC `14.52.37025`）、`clang version 22.1.3`、CMake `4.5.0`、Ninja `1.13.2`、Node.js `v26.15.1`、npm `11.21.3` | CI Run `#53033163313`（L1 `17/17`・L2 `15/15`・L3 `1/1`・全 9 シナリオ CLI スモーク）および Canary Release Run `#53049149303`（1h12m14s、`vcpkg` 1,281 MB キャッシュ保存・ZIP 梱包・公開） |
-| GitHub Actions クラウド Ubuntu（`ubuntu-latest`） | Ubuntu 26.04.1 LTS（`ubuntu-26.04` `20261220.41.1`） | Node.js `v26.15.1`、npm `11.21.3`、TypeScript `7.1.2`、Vite `8.4.6`、Vitest `5.1.2`、Playwright `1.66.1`（Chrome for Testing `161.0.8219.4`）、`clang-format` `1:21.1.6-71` | CI Run `#53033163313`（L0 `skill-lint`/`audit_repo`/`clang-format`、UI ビルド・Vitest `4 files / 12 passed`・Playwright `2 passed`） |
-| クラウド Linux 開発・目視校正環境 | Ubuntu 24.04.5 LTS（`x86_64`） | Node.js `v22.23.5`、npm `12.2.2`、TypeScript `7.1.2`、Vite `8.4.6`、Vitest `5.1.2`、Playwright `1.66.1`、`clang-format` `18.1.3` | 型検査・ビルド・Vitest・Playwright・DTP 画面スクリーンショット 8 枚×2 ラウンド校正 |
+| GitHub Actions クラウド Windows（`windows-latest`） | Microsoft Windows Server 2025 Datacenter（`10.0.26100` / `windows-2025-vs2026` `20261213.340.1`） | SDK/UCRT `10.0.26100.0`、VS `18.0`（MSVC `14.52.37025`）、`clang-cl` `22.1.3`、CMake `4.5.0`、Ninja `1.13.2`、Node.js `v26.15.1`、npm `11.21.3` | PR #15 CI Run `#53115817146`（6m46s）・PR #16 CI Run `#53117368016`（1h12m12s）: L1 `17/17`・L2 `15/15`・L3 `1/1`・全 9 シナリオ CLI スモーク成功。正式版 Release Run `#53125256089`（`0.2.0 (build id: 53125256089)`、`refs/heads/main` 1,282 MB キャッシュ保存・ZIP 梱包・公開成功）、追従 Canary Run `#53136974487`（4m14s）成功 |
+| GitHub Actions クラウド Ubuntu（`ubuntu-latest`） | Ubuntu 26.04.1 LTS（`ubuntu-26.04` `20261214.36.1` / `20261220.41.1`） | Node.js `v26.15.0` / `v26.15.1`、npm `11.21.3`、TypeScript `7.1.2`、Vite `8.4.6`、Vitest `5.1.2`、Playwright `1.66.1`、`clang-format` `1:21.1.6-71` | PR #15・#16 の `Detect Code Changes` / `L0 Static` / UI ビルド・Vitest `4 files / 12 passed`・Playwright `2 passed` 成功、PR #17（Run `#53125137140`）変更検知スキップ（`L0 Static` 30s・重量テスト skip）成功 |
+| クラウド Linux 開発・目視校正環境 | Ubuntu 24.04.5 LTS（`x86_64`） | Node.js `v22.23.5`、npm `12.2.2`、TypeScript `7.1.2`、Vite `8.4.6`、Vitest `5.1.2`、Playwright `1.66.1`、`clang-format` `18.1.3` | `audit_repo`（`errors=0, warnings=0`）・`skill-lint`（エラー 0・警告 0）・`release-body.cjs` 正常/異常系・UI ビルド警告 0・Vitest・Playwright・DTP 画面スクリーンショット 8 枚×2 ラウンド確認 |
 
-## 8. ユーザー確認事項（L4 目視・リリース判断）
+## 8. 公開済みリリースと次工程引き継ぎ
 
-- 最新 Canary プレリリース（`automotive-network-lab-canary-v0.1.270101315`、`0.1.270101315-canary (build id: 53049149303)`）を [Release ページ](https://github.com/prankster-freedom/automotive-network-lab/releases/tag/automotive-network-lab-canary-v0.1.270101315) から取得可能（`Latest` は正式版 `v0.1.0` を維持）。
-- 添付アセット: `automotive-network-lab-canary-windows-x64-0.1.270101315.zip`（25,591,365 bytes / SHA256 `f33dd60f5fbfa82194ac045f1eeb0d67814ec690fca2676a6b107a4185e47b4a`）。
-- 既存の L4 チェックリスト（Wireshark `.pcapng`・Perfetto UI `.pftrace`・Lucivo 図解・DTP UI ゲラ）は本ブランチの **[`user-review-items.md`](user-review-items.md)** を参照。
-- **次工程**: 実機 Windows で Canary ZIP の動作（gRPC/vHAL および修正済み UI 遷移）を確認後、`canary` → `main` の正式リリース PR（`0.2.0` 等）を作成して Issue `#9`〜`#13` をクローズする。
+- **最新正式リリース（`Latest`）**: [`automotive-network-lab 0.2.0`](https://github.com/prankster-freedom/automotive-network-lab/releases/tag/automotive-network-lab-v0.2.0)（タグ: `automotive-network-lab-v0.2.0`、`2027-01-01 21:14 JST`、`0.2.0 (build id: 53125256089)`）
+  - 配布アセット: `automotive-network-lab-windows-x64-0.2.0.zip`（25,592,654 bytes / SHA256 `84a7de1e65928bcfb6ea406f096d8eb9ff6bda70280c34faee83c69a0e8aca0d`）
+- **最新追従 Canary（`Pre-release`）**: [`automotive-network-lab Canary 0.2.270101885-canary (build id: 53136974487)`](https://github.com/prankster-freedom/automotive-network-lab/releases/tag/automotive-network-lab-canary-v0.2.270101885)（`2027-01-01 21:19 JST`、旧 `0.1.*` Canary 自動削除済み）
+  - 配布アセット: `automotive-network-lab-canary-windows-x64-0.2.270101885.zip`（25,592,568 bytes / SHA256 `2916f2709af0b9b0defcf466cde52f1aea919f6713f2d8b9f2eb7aade9673bf1`）
+- **既存の L4 チェックリスト**: 本ブランチの **[`user-review-items.md`](user-review-items.md)** を参照。
+- **次工程（Phase 8）**: Windows 実機での `0.2.0` 動作確認または Ubuntu 24.04+（WSL2 含む / Tier 4: SocketCAN/vcan・実機較正・`tc netem`・`msquic` 任意拡張）に着手する。
