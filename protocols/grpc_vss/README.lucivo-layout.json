@@ -18,6 +18,12 @@
       "diagram": "plantuml-package",
       "nodes": {},
       "edges": {}
+    },
+    "grpc_vss_frame": {
+      "v": 1,
+      "diagram": "flowchart",
+      "nodes": {},
+      "edges": {}
     }
   }
 }
