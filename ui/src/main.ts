@@ -12,6 +12,7 @@ import type {
 } from './api/types';
 import {
   renderCompareOverlaySvg,
+  renderHistogramCcdfSvg,
   renderHopBreakdownHtml,
   renderPercentileChartSvg,
 } from './components/Charts';
@@ -26,7 +27,15 @@ import {
   iconStop,
   iconSun,
 } from './components/Icons';
+import { renderProtocolDiagramPlayerHtml } from './components/ProtocolDiagramPlayer';
+import { renderTopologyFlowSvg } from './components/TopologyFlow';
 import { formatSignedDeltaInUnit, formatSignedPct } from './logic/diff';
+import {
+  findProtocolGuide,
+  PROTOCOL_GUIDES,
+  suggestProtocolGuideForScenario,
+  type ProtocolGuideSpec,
+} from './logic/protocolExplorer';
 import {
   appendTelemetryPoint,
   buildHopBreakdown,
@@ -61,6 +70,11 @@ interface WorkbenchState {
   candidateRunId: string;
   diffResult: MetricsDiffResult | null;
   theme: 'light' | 'dark';
+  flowDemoPlaying: boolean;
+  selectedGuideId: ProtocolGuideSpec['id'];
+  selectedGuideModeId: string;
+  guideStepIndex: number;
+  guideAutoPlaying: boolean;
 }
 
 const DEFAULT_PRESETS = [
@@ -165,6 +179,7 @@ class WorkbenchApp {
   private mounted = false;
   private pendingPatchCount = 0;
   private isDraggingSlider = false;
+  private guidePlayTimer: number | null = null;
   private previousRunIds = new Set<string>();
   private bufferedStartFrames: Array<{
     runId: string;
@@ -203,6 +218,11 @@ class WorkbenchApp {
       candidateRunId: '',
       diffResult: null,
       theme: resolveRenderedTheme(),
+      flowDemoPlaying: true,
+      selectedGuideId: 'grpc_vss',
+      selectedGuideModeId: PROTOCOL_GUIDES[0].modes[0].id,
+      guideStepIndex: 0,
+      guideAutoPlaying: false,
     };
   }
 
@@ -348,6 +368,14 @@ class WorkbenchApp {
             <span class="cell-meta mono" id="lbl-telemetry-meta">待機中</span>
           </div>
 
+          <div class="sub-panel">
+            <div class="cell-title-row">
+              <h3 class="sub-panel-title">リアルタイム・トポロジ＆パケットフロー</h3>
+              <button type="button" class="btn btn-sm" id="btn-flow-demo" data-testid="flow-demo-toggle">フロー停止</button>
+            </div>
+            <div id="topology-flow-slot"></div>
+          </div>
+
           <div class="kpi-strip">
             <div class="kpi-card">
               <span class="kpi-label">p50 中央値</span>
@@ -388,6 +416,38 @@ class WorkbenchApp {
               <div id="hop-breakdown-slot"></div>
             </div>
           </div>
+
+          <div class="sub-panel">
+            <div class="cell-title-row">
+              <h3 class="sub-panel-title">遅延分布ヒストグラム &amp; CCDF テール超過確率曲線</h3>
+              <div class="legend-row">
+                <span class="legend-item"><span class="legend-swatch" style="background:var(--primary)"></span>件数分布</span>
+                <span class="legend-item"><span class="legend-swatch" style="background:var(--alert)"></span>CCDF (%)</span>
+                <span class="legend-item"><span class="legend-swatch" style="background:var(--danger)"></span>Deadline</span>
+              </div>
+            </div>
+            <div id="chart-ccdf-slot"></div>
+          </div>
+        </section>
+
+        <section class="bento-cell cell-protocol-explorer" aria-label="プロトコル図解と 6 境界アニメーション再生" data-testid="protocol-explorer">
+          <div class="cell-title-row">
+            <div>
+              <h2 class="cell-title">プロトコル図解 &amp; 6 境界ステップ再生（gRPC / vHAL / SOME/IP 重点）</h2>
+              <p class="cell-meta" id="lbl-guide-standard"></p>
+            </div>
+            <div class="proto-step-controls">
+              <button type="button" class="btn btn-sm" id="btn-guide-prev" data-testid="guide-prev-btn">前へ</button>
+              <button type="button" class="btn btn-sm btn-primary" id="btn-guide-play" data-testid="guide-play-btn">${iconPlay} 自動再生</button>
+              <button type="button" class="btn btn-sm" id="btn-guide-next" data-testid="guide-next-btn">次へ</button>
+            </div>
+          </div>
+          <div class="proto-toolbar">
+            <div class="proto-tabs" id="proto-tabs-slot" role="tablist" aria-label="プロトコル選択"></div>
+            <div class="proto-modes" id="proto-modes-slot" aria-label="シナリオモード切替"></div>
+          </div>
+          <p class="cell-meta" id="lbl-guide-mode-summary"></p>
+          <div id="proto-player-slot"></div>
         </section>
 
         <section class="bento-cell cell-compare" aria-label="構成差し替え差分比較">
@@ -435,7 +495,7 @@ class WorkbenchApp {
           <div class="artifact-list" id="artifact-list-slot" data-testid="artifact-list"></div>
           <div class="tool-hint">
             <strong>外部ツール連携:</strong>
-            <code>capture.pcapng</code> は Wireshark（SocketCAN / DoIP / SOME/IP / IEEE 1722 ディセクタ）、
+            <code>capture.pcapng</code> は Wireshark（SocketCAN / DoIP / SOME/IP / IEEE 1722 + <code>tools/wireshark/anl_secoc_dissector.lua</code>）、
             <code>trace.pftrace</code> は <a href="https://ui.perfetto.dev/" target="_blank" rel="noreferrer">Perfetto UI</a> でそのまま開けます。
           </div>
         </section>
@@ -454,6 +514,31 @@ class WorkbenchApp {
       this.updateHeaderSection();
     });
 
+    this.q<HTMLButtonElement>('#btn-flow-demo')?.addEventListener('click', () => {
+      this.state.flowDemoPlaying = !this.state.flowDemoPlaying;
+      this.updateTelemetrySection();
+    });
+
+    this.q<HTMLButtonElement>('#btn-guide-prev')?.addEventListener('click', () => {
+      const guide = findProtocolGuide(this.state.selectedGuideId);
+      const mode = guide.modes.find((m) => m.id === this.state.selectedGuideModeId) ?? guide.modes[0];
+      const len = Math.max(1, mode.steps.length);
+      this.state.guideStepIndex = (this.state.guideStepIndex - 1 + len) % len;
+      this.updateProtocolExplorerSection();
+    });
+
+    this.q<HTMLButtonElement>('#btn-guide-next')?.addEventListener('click', () => {
+      const guide = findProtocolGuide(this.state.selectedGuideId);
+      const mode = guide.modes.find((m) => m.id === this.state.selectedGuideModeId) ?? guide.modes[0];
+      const len = Math.max(1, mode.steps.length);
+      this.state.guideStepIndex = (this.state.guideStepIndex + 1) % len;
+      this.updateProtocolExplorerSection();
+    });
+
+    this.q<HTMLButtonElement>('#btn-guide-play')?.addEventListener('click', () => {
+      this.toggleGuideAutoPlay();
+    });
+
     this.q<HTMLSelectElement>('#sel-scenario')?.addEventListener('change', (e) => {
       const id = (e.currentTarget as HTMLSelectElement).value;
       this.state.selectedScenarioId = id;
@@ -463,7 +548,16 @@ class WorkbenchApp {
         this.state.clockStrategy = found.traffic.clock_strategy === 'realtime' ? 'realtime' : 'virtual';
         this.state.seed = found.traffic.seed;
       }
+      const suggested = suggestProtocolGuideForScenario(id);
+      if (suggested !== this.state.selectedGuideId) {
+        const g = findProtocolGuide(suggested);
+        this.state.selectedGuideId = g.id;
+        this.state.selectedGuideModeId = g.modes[0].id;
+        this.state.guideStepIndex = 0;
+      }
       this.updateControlSection();
+      this.updateTelemetrySection();
+      this.updateProtocolExplorerSection();
     });
 
     this.q<HTMLSelectElement>('#sel-profile')?.addEventListener('change', (e) => {
@@ -890,8 +984,30 @@ class WorkbenchApp {
     this.updateHeaderSection();
     this.updateControlSection();
     this.updateTelemetrySection();
+    this.updateProtocolExplorerSection();
     this.updateCompareSection();
     this.updateArtifactsSection();
+  }
+
+  private toggleGuideAutoPlay(): void {
+    if (this.state.guideAutoPlaying) {
+      this.state.guideAutoPlaying = false;
+      if (this.guidePlayTimer !== null) {
+        window.clearInterval(this.guidePlayTimer);
+        this.guidePlayTimer = null;
+      }
+      this.updateProtocolExplorerSection();
+      return;
+    }
+    this.state.guideAutoPlaying = true;
+    this.updateProtocolExplorerSection();
+    this.guidePlayTimer = window.setInterval(() => {
+      const guide = findProtocolGuide(this.state.selectedGuideId);
+      const mode = guide.modes.find((m) => m.id === this.state.selectedGuideModeId) ?? guide.modes[0];
+      const len = Math.max(1, mode.steps.length);
+      this.state.guideStepIndex = (this.state.guideStepIndex + 1) % len;
+      this.updateProtocolExplorerSection();
+    }, 1800);
   }
 
   private updateHeaderSection(): void {
@@ -1100,12 +1216,31 @@ class WorkbenchApp {
   private updateTelemetrySection(): void {
     const s = this.state;
     const snap = s.latestSnapshot;
+    const selectedScenario = s.scenarios.find((sc) => sc.scenario_id === s.selectedScenarioId);
 
     const metaEl = this.q<HTMLElement>('#lbl-telemetry-meta');
     if (metaEl) {
       metaEl.textContent = snap
         ? `${snap.scenario_id} · ${snap.profile_name} · N=${snap.sample_count}`
         : '待機中';
+    }
+
+    const demoBtn = this.q<HTMLButtonElement>('#btn-flow-demo');
+    if (demoBtn) {
+      const liveRunning = s.runStatus === 'running';
+      demoBtn.disabled = liveRunning;
+      demoBtn.textContent = liveRunning ? 'LIVE 連動中' : s.flowDemoPlaying ? 'フロー停止' : 'フロー再生';
+    }
+
+    const flowSlot = this.q<HTMLElement>('#topology-flow-slot');
+    if (flowSlot) {
+      flowSlot.innerHTML = renderTopologyFlowSvg({
+        scenario: selectedScenario,
+        runStatus: s.runStatus,
+        demoPlaying: s.flowDemoPlaying,
+        impairment: s.impairment,
+        snapshot: snap,
+      });
     }
 
     const setKpi = (id: string, us: number): void => {
@@ -1122,10 +1257,16 @@ class WorkbenchApp {
 
     const subKpi = this.q<HTMLElement>('#sub-kpi-bar');
     if (subKpi) {
+      const dlMissPct = ((snap?.deadline_miss_rate ?? 0) * 100).toFixed(2);
+      const ringDrop = snap?.ring_dropped_count ?? 0;
+      const nonMono = snap?.non_monotonic_count ?? 0;
       subKpi.innerHTML = `
         <span class="sub-kpi-item">スループット:<strong>${(snap?.messages_per_sec ?? 0).toFixed(1)} msg/s</strong></span>
         <span class="sub-kpi-item">有効帯域:<strong>${(snap?.effective_payload_mbps ?? 0).toFixed(3)} Mbps</strong></span>
         <span class="sub-kpi-item">ロス率:<strong>${((snap?.loss_rate ?? 0) * 100).toFixed(2)} %</strong></span>
+        <span class="sub-kpi-item">DL逸脱:<strong>${dlMissPct} %</strong></span>
+        <span class="sub-kpi-item">Ring Drop:<strong>${ringDrop}</strong></span>
+        <span class="sub-kpi-item">非単調:<strong>${nonMono}</strong></span>
         <span class="sub-kpi-item">CPU:<strong>${(snap?.cpu_percent ?? 0).toFixed(1)} %</strong></span>
         <span class="sub-kpi-item">Working Set:<strong>${formatBytes(snap?.working_set_bytes ?? 0)}</strong></span>
       `;
@@ -1140,7 +1281,14 @@ class WorkbenchApp {
     if (footerSlot) {
       if (snap) {
         const tl = snap.total_latency;
-        const unit = chooseLatencyUnit([tl.min_us, tl.mean_us, tl.p999_us, tl.iqr_us, tl.rfc3550_jitter_us]);
+        const unit = chooseLatencyUnit([
+          tl.min_us,
+          tl.mean_us,
+          tl.p90_us ?? 0,
+          tl.p999_us,
+          tl.iqr_us,
+          tl.rfc3550_jitter_us,
+        ]);
         const fmt = (v: number): string => {
           const f = formatLatencyInUnit(v, unit);
           return `${f.value} ${f.unit}`;
@@ -1148,13 +1296,14 @@ class WorkbenchApp {
         footerSlot.innerHTML = `
           <span class="stats-pill">min <strong class="mono">${fmt(tl.min_us)}</strong></span>
           <span class="stats-pill">mean <strong class="mono">${fmt(tl.mean_us)}</strong></span>
+          <span class="stats-pill">p90 <strong class="mono">${fmt(tl.p90_us ?? tl.p50_us)}</strong></span>
           <span class="stats-pill">p99.9 <strong class="mono">${fmt(tl.p999_us)}</strong></span>
           <span class="stats-pill">IQR <strong class="mono">${fmt(tl.iqr_us)}</strong></span>
           <span class="stats-pill">ジッタ <strong class="mono">${fmt(tl.rfc3550_jitter_us)}</strong></span>
           <span class="stats-pill">ヘッダ率 <strong class="mono">${(snap.header_overhead_ratio * 100).toFixed(1)} %</strong></span>
         `;
       } else {
-        footerSlot.innerHTML = `<span class="cell-meta">min / mean / p99.9 / IQR / RFC3550 ジッタ / ヘッダ率は計測開始後に表示されます。</span>`;
+        footerSlot.innerHTML = `<span class="cell-meta">min / mean / p90 / p99.9 / IQR / RFC3550 ジッタ / ヘッダ率は計測開始後に表示されます。</span>`;
       }
     }
 
@@ -1163,6 +1312,89 @@ class WorkbenchApp {
       hopSlot.innerHTML = snap
         ? renderHopBreakdownHtml(buildHopBreakdown(snap))
         : `<p class="cell-meta">実行開始後に T1-T0〜T5-T4 のホップ別遅延内訳が表示されます。</p>`;
+    }
+
+    const ccdfSlot = this.q<HTMLElement>('#chart-ccdf-slot');
+    if (ccdfSlot) {
+      ccdfSlot.innerHTML = renderHistogramCcdfSvg(
+        snap?.latency_histogram,
+        snap?.deadline_us ?? selectedScenario?.thresholds.max_p99_us ?? 0,
+      );
+    }
+  }
+
+  private updateProtocolExplorerSection(): void {
+    const s = this.state;
+    const guide = findProtocolGuide(s.selectedGuideId);
+    const mode = guide.modes.find((m) => m.id === s.selectedGuideModeId) ?? guide.modes[0];
+    if (mode.id !== s.selectedGuideModeId) {
+      s.selectedGuideModeId = mode.id;
+      s.guideStepIndex = 0;
+    }
+
+    const stdEl = this.q<HTMLElement>('#lbl-guide-standard');
+    if (stdEl) {
+      stdEl.textContent = `${guide.title} · ${guide.standard}`;
+    }
+
+    const playBtn = this.q<HTMLButtonElement>('#btn-guide-play');
+    if (playBtn) {
+      playBtn.innerHTML = s.guideAutoPlaying ? `${iconStop} 一時停止` : `${iconPlay} 自動再生`;
+    }
+
+    const tabsSlot = this.q<HTMLElement>('#proto-tabs-slot');
+    if (tabsSlot) {
+      tabsSlot.innerHTML = PROTOCOL_GUIDES.map(
+        (g) => `
+          <button type="button" role="tab" aria-selected="${g.id === guide.id ? 'true' : 'false'}" class="proto-tab ${g.id === guide.id ? 'is-active' : ''}" data-guide-id="${g.id}" data-testid="proto-tab-${g.id}">
+            ${g.featured ? '<span class="featured-dot" title="重点拡充プロトコル"></span>' : ''}
+            <span>${escapeHtml(g.shortTitle)}</span>
+          </button>`,
+      ).join('');
+      tabsSlot.querySelectorAll<HTMLButtonElement>('[data-guide-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const nextId = btn.dataset.guideId as ProtocolGuideSpec['id'];
+          const nextGuide = findProtocolGuide(nextId);
+          this.state.selectedGuideId = nextGuide.id;
+          this.state.selectedGuideModeId = nextGuide.modes[0].id;
+          this.state.guideStepIndex = 0;
+          this.updateProtocolExplorerSection();
+        });
+      });
+    }
+
+    const modesSlot = this.q<HTMLElement>('#proto-modes-slot');
+    if (modesSlot) {
+      modesSlot.innerHTML = guide.modes
+        .map(
+          (m) => `
+            <button type="button" class="proto-mode-btn ${m.id === mode.id ? 'is-active' : ''}" data-mode-id="${m.id}" data-testid="proto-mode-${m.id}">
+              ${escapeHtml(m.label)}
+            </button>`,
+        )
+        .join('');
+      modesSlot.querySelectorAll<HTMLButtonElement>('[data-mode-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.state.selectedGuideModeId = btn.dataset.modeId ?? mode.id;
+          this.state.guideStepIndex = 0;
+          this.updateProtocolExplorerSection();
+        });
+      });
+    }
+
+    const sumEl = this.q<HTMLElement>('#lbl-guide-mode-summary');
+    if (sumEl) {
+      sumEl.textContent = `[${mode.badge}] ${mode.summary}（ステップ ${s.guideStepIndex + 1} / ${mode.steps.length}）`;
+    }
+
+    const playerSlot = this.q<HTMLElement>('#proto-player-slot');
+    if (playerSlot) {
+      playerSlot.innerHTML = renderProtocolDiagramPlayerHtml({
+        guide,
+        mode,
+        stepIndex: s.guideStepIndex,
+        isPlaying: s.guideAutoPlaying,
+      });
     }
   }
 

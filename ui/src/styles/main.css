@@ -970,3 +970,236 @@ table.data-table tbody tr:last-child td {
   background: var(--surface);
   color: var(--ink-primary);
 }
+
+/* リアルタイム・トポロジ＆パケットフロー SVG アニメーション */
+.flow-svg,
+.proto-seq-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+@keyframes anlDashFlow {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.flow-link-active {
+  animation: anlDashFlow var(--flow-dur, 1.4s) linear infinite;
+}
+
+.flow-link-idle {
+  opacity: 0.35;
+}
+
+.flow-node-live rect:first-child {
+  filter: drop-shadow(0 2px 6px color-mix(in srgb, var(--primary) 18%, transparent));
+}
+
+/* プロトコル図解・6 境界ステップ再生セル */
+.cell-protocol-explorer {
+  grid-column: span 12;
+}
+
+.proto-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.proto-tabs,
+.proto-modes,
+.proto-step-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.proto-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border-hairline);
+  background: var(--surface-subtle);
+  color: var(--ink-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.proto-tab:hover {
+  border-color: var(--primary);
+  color: var(--ink-primary);
+}
+
+.proto-tab.is-active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-ink);
+}
+
+.proto-tab .featured-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--secondary);
+}
+
+.proto-tab.is-active .featured-dot {
+  background: var(--primary-ink);
+}
+
+.proto-mode-btn {
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-hairline);
+  background: var(--surface);
+  color: var(--ink-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.proto-mode-btn.is-active {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.proto-player-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.proto-player-svg-wrap {
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sub);
+  background: var(--surface-subtle);
+  padding: 10px 12px;
+  overflow-x: auto;
+}
+
+.boundary-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.boundary-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-hairline);
+  background: var(--surface-subtle);
+  color: var(--ink-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.boundary-pill .boundary-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pill-color, var(--primary));
+  flex: 0 0 auto;
+}
+
+.boundary-pill.is-active {
+  border-color: var(--pill-color, var(--primary));
+  background: var(--surface);
+  color: var(--ink-primary);
+  box-shadow: 0 0 0 1px var(--pill-color, var(--primary));
+}
+
+.proto-step-callout {
+  padding: 10px 12px;
+  border-radius: var(--radius-sub);
+  border-left: 3px solid var(--primary);
+  background: var(--surface-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.proto-step-callout.status-warning {
+  border-left-color: var(--alert);
+}
+
+.proto-step-callout.status-error {
+  border-left-color: var(--danger);
+}
+
+.proto-step-callout-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.proto-step-desc {
+  font-size: 12.5px;
+  color: var(--ink-primary);
+}
+
+.wire-layout-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wire-bar {
+  display: flex;
+  width: 100%;
+  min-height: 28px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--border-hairline);
+}
+
+.wire-seg {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 6px;
+  min-width: 0;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wire-seg-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 960px) {
+  .boundary-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flow-link-active {
+    animation: none;
+  }
+  .flow-packet-dot {
+    display: none;
+  }
+}
+
