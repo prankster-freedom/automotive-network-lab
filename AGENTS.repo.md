@@ -12,8 +12,8 @@
 - **ブランチ・リリース運用（Canary / Official 2 段階）**:
   - `main` への直接コミット・push・マージは禁止し、必ず PR を経由する。
   - 通常の開発・検証は `feature/*`（および `fix/*`）から **`canary`** 向け PR を作成し、CI 通過後に `canary` へ Fast-Forward 統合する。`canary` への push で `.github/workflows/canary-release.yml` が Windows バイナリ＋UI のプレリリース ZIP（版付きタグ `automotive-network-lab-canary-v<X.Y.P>`）を自動公開する。
-  - 正式リリースは `canary` を `main` へ昇格させたのち `release/vX.Y.Z` で版定義・`README.md`・リリースノートを更新した PR を経由して発行する。
-  - **単一の版定義ファイル**: `vcpkg.json` の `version-semver`。Canary 版算出は `tools/version.cjs` を使用し、ビルド時の版注入は環境変数 `AUTOMOTIVE_NETWORK_LAB_VERSION_OVERRIDE` で行う（ソースへは書き込まない）。
+  - 正式リリースは `canary` を `main` へ昇格させたのち `release/vX.Y.Z` で版定義・`README.md`・`release-notes.md` を更新した PR を経由して発行する。`main` への版定義反映で `.github/workflows/release.yml` が Windows バイナリ＋UI の配布 ZIP（注釈付きタグ `automotive-network-lab-v<X.Y.Z>`）を自動公開し、続けて `canary-release.yml` が追従 Canary を生成する。
+  - **単一の版定義ファイル**: `vcpkg.json` の `version-semver`（CMake・Vite もここから自動参照）。Canary 版算出は `tools/version.cjs`、リリース本文生成は `tools/release-body.cjs`、全版リリースノート履歴は `release-notes.md`（`README.md` は直近 2 版のみ記載）で管理し、ビルド時の版表記注入は環境変数 `AUTOMOTIVE_NETWORK_LAB_VERSION_OVERRIDE` で行う（ソースへは書き込まない）。
 - **作業計画書の指定先**: Orphan ブランチ **`remote-board`** 上の `plan.md`（`main` へ PR・マージしない）。更新時は `git checkout -B remote-board origin/remote-board` で最新化してから上書きし、push 後に作業ブランチへ戻す。
 - **トラッカー**: GitHub Issues（バグ・潜在不具合・CR の追跡先）。
 - **CI 非同期監視の目安**: L0〜L2 ゲートは 3〜5 分、Windows フルビルド＋L3 ヘッドレス回帰は通常 10〜15 分（初回 `grpc`/`protobuf` キャッシュ生成時は約 85〜95 分程度を見込み、タイムアウトは 150 分設定・`Configure` 直後にキャッシュ保存）とし、`gh run watch <run_id> --interval 30 --exit-status` を基本とする。

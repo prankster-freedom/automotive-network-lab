@@ -69,6 +69,8 @@ ctest --preset linux-clang-release -L L3 --output-on-failure
 
 ## リリースノート
 
+全履歴は [release-notes.md](release-notes.md) を参照してください。
+
 ### 未リリース
 
 - feat(engine): COVESA VSS / Kuksa.val v2 互換 gRPC Databroker（`grpc_vss`）および AOSP Virtualized AAOS Remote Vehicle HAL / IN-PROC AIDL 模擬（`vhal`）のリファレンス実装・4 種図解・拡張シナリオ 2 本（`b2_canfd_vhal_grpc_aaos`, `c2_vss_grpc_mqtt_v2c`）を追加しました
