@@ -1,0 +1,23 @@
+{
+  "v": 1,
+  "diagrams": {
+    "e2e_scenarios_net": {
+      "v": 1,
+      "diagram": "flowchart",
+      "nodes": {},
+      "edges": {}
+    },
+    "e2e_scenarios_dep": {
+      "v": 1,
+      "diagram": "flowchart",
+      "nodes": {},
+      "edges": {}
+    },
+    "e2e_scenarios_pkg": {
+      "v": 1,
+      "diagram": "plantuml-package",
+      "nodes": {},
+      "edges": {}
+    }
+  }
+}

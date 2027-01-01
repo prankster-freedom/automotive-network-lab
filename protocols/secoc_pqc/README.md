@@ -1,8 +1,8 @@
 # SecOC / CANsec・TLS 1.3 + PQC・HTTP/3 (QUIC) 単体リファレンス（Tier 3 セキュリティ）
 
-版: `0.1.0`  
+版: `0.2.0`  
 対象モジュール: `engine/adapters/sec_v2c/` / 標準ベンチマーク: `C-1`, `C-2`  
-対応要求: `FR-001`〜`FR-004`, `FR-012`, `NFR-007`, `NFR-009` / 対応設計: `ARC-PROTO-003`
+対応要求: `FR-001`〜`FR-004`, `FR-012`, `FR-016`, `NFR-007`, `NFR-009` / 対応設計: `ARC-PROTO-003`
 
 ## 1. 対象プロトコルと参照規格
 
@@ -12,9 +12,10 @@
 | **TLS 1.3 + ハイブリッド PQC** | RFC 8446 / FIPS 203 (`ML-KEM`) / FIPS 204 (`ML-DSA`) | `OpenSSL 3.5.10` ネイティブ PQC（`X25519` vs `X25519MLKEM768` 鍵交換、ECDSA P-256 64 B vs `ML-DSA-44` 2,420 B 署名＋DoCAN 分割負荷比較） |
 | **HTTP/3 (QUIC v1)**           | RFC 9000 / RFC 9114              | `ngtcp2 1.27.1`（`openssl` backend）＋ `nghttp3 1.20.0` による UDP ループバック実 QUIC/HTTP3 疎通 |
 
-### ライセンス清浄性（`NFR-007`）
+### ライセンス清浄性・外部解析連携（`NFR-007` / `FR-016`）
 
 - `LICENSE` ファイル不在の外部リポジトリからの流用を行わず、`OpenSSL 3.5.10`（Apache-2.0）・`ngtcp2`（MIT）・`nghttp3`（MIT）のみでクリーン実装している。
+- Wireshark / `tshark` での SecOC Secured I-PDU 分解表示には、クリーンルーム実装の補助 Lua ディセクタ（[`tools/wireshark/README.md`](../../tools/wireshark/README.md)）を利用できる。
 
 ## 2. 使い方（テスト・ベンチマーク実行）
 

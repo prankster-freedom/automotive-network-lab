@@ -241,7 +241,49 @@ function auditLicenseHygiene() {
   }
 }
 
-// 4. Markdown 相対リンク切れ監査
+// 4. E2E シナリオ解説の Lucivo 4 種図解 & サイドカー整合監査
+function auditScenarioDocs() {
+  const scenDir = path.join(ROOT, 'scenarios');
+  const readmePath = path.join(scenDir, 'README.md');
+  const layoutPath = path.join(scenDir, 'README.lucivo-layout.json');
+  if (!fs.existsSync(readmePath) || !fs.existsSync(layoutPath)) {
+    errors.push('scenarios/README.md または scenarios/README.lucivo-layout.json が不足しています');
+    return;
+  }
+  const md = fs.readFileSync(readmePath, 'utf8');
+  const fenceRe = /^```(mermaid|plantuml)\s+id=([A-Za-z0-9_-]+)\s+layout=(\.\/[^\s]+)\s*$/gm;
+  const foundDiagrams = new Map();
+  let m;
+  while ((m = fenceRe.exec(md)) !== null) {
+    const [, lang, id, layoutRef] = m;
+    if (foundDiagrams.has(id)) {
+      errors.push(`${rel(readmePath)}: 図 ID が重複しています: ${id}`);
+    }
+    foundDiagrams.set(id, { lang, layoutRef });
+    if (!fs.existsSync(path.resolve(scenDir, layoutRef))) {
+      errors.push(`${rel(readmePath)}: layout 参照先が存在しません: ${layoutRef}`);
+    }
+  }
+  if (foundDiagrams.size < 4) {
+    errors.push(`${rel(readmePath)}: 4 種図解が不足しています（検出 ${foundDiagrams.size} 件）`);
+  }
+  try {
+    const sidecar = JSON.parse(fs.readFileSync(layoutPath, 'utf8'));
+    if (sidecar.v !== 1 || typeof sidecar.diagrams !== 'object' || sidecar.diagrams === null) {
+      errors.push(`${rel(layoutPath)}: サイドカー形式が不正です`);
+    } else {
+      for (const diagId of Object.keys(sidecar.diagrams)) {
+        if (!foundDiagrams.has(diagId)) {
+          errors.push(`${rel(layoutPath)}: README.md に存在しない図 ID が含まれています: ${diagId}`);
+        }
+      }
+    }
+  } catch (e) {
+    errors.push(`${rel(layoutPath)}: JSON パースエラー: ${e.message}`);
+  }
+}
+
+// 5. Markdown 相対リンク切れ監査
 function auditMarkdownLinks() {
   const mdFiles = [
     path.join(ROOT, 'README.md'),
@@ -249,6 +291,8 @@ function auditMarkdownLinks() {
     path.join(ROOT, 'AGENTS.repo.md'),
     ...walkFiles(path.join(ROOT, 'doc'), (f) => f.endsWith('.md')),
     ...walkFiles(path.join(ROOT, 'protocols'), (f) => f.endsWith('.md')),
+    ...walkFiles(path.join(ROOT, 'scenarios'), (f) => f.endsWith('.md')),
+    ...walkFiles(path.join(ROOT, 'tools'), (f) => f.endsWith('.md')),
   ].filter((f) => fs.existsSync(f));
 
   const linkRe = /!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
@@ -284,6 +328,7 @@ function auditMarkdownLinks() {
 
 const protoCount = auditProtocols();
 const scenarioCount = auditScenarios();
+auditScenarioDocs();
 auditLicenseHygiene();
 const mdStats = auditMarkdownLinks();
 

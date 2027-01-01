@@ -18,6 +18,12 @@
       "diagram": "plantuml-package",
       "nodes": {},
       "edges": {}
+    },
+    "vhal_pipeline": {
+      "v": 1,
+      "diagram": "flowchart",
+      "nodes": {},
+      "edges": {}
     }
   }
 }
