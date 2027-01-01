@@ -1,0 +1,261 @@
+name: Canary Release
+on:
+  push:
+    branches: [canary]
+  workflow_run:
+    workflows: ["Release"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: canary-release
+  cancel-in-progress: true
+
+jobs:
+  canary-release:
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'cancelled' }}
+    timeout-minutes: 150
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      UNIT: automotive-network-lab
+      TARGET: windows-x64
+      EXT: zip
+      VCPKG_DISABLE_METRICS: "1"
+    steps:
+      - name: Check trigger
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_RUN_ID: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || '' }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_run" ]; then
+            STEP_RES="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${RELEASE_RUN_ID}/jobs" \
+              --jq '[.jobs[].steps[] | select(.name == "Create tag and GitHub Release")][0].conclusion // empty')"
+            if [ "$STEP_RES" != "success" ]; then
+              echo "should_run=false" >> "$GITHUB_OUTPUT"
+              echo "Release（run ${RELEASE_RUN_ID}）で新規リリースが作られていないため（conclusion=${STEP_RES:-none}）、Canary を作り直しません。"
+              exit 0
+            fi
+          fi
+          echo "should_run=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v7
+        if: steps.gate.outputs.should_run == 'true'
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && 'main' || github.sha }}
+
+      - name: Node.js 26 LTS をセットアップ
+        if: steps.gate.outputs.should_run == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      - name: Resolve version
+        id: v
+        if: steps.gate.outputs.should_run == 'true'
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          git fetch origin main --depth=1
+          if [ "$EVENT_NAME" = "workflow_run" ] && git fetch origin canary --depth=50 2>/dev/null; then
+            if ! git merge-base --is-ancestor origin/canary origin/main 2>/dev/null; then
+              echo "active_canary=true" >> "$GITHUB_OUTPUT"
+              echo "未統合の変更を持つ canary ブランチが進行中のため、main による上書きを省略します。"
+              exit 0
+            fi
+          fi
+          echo "active_canary=false" >> "$GITHUB_OUTPUT"
+          MID="${TARGET:+-$TARGET}"
+          for attempt in 1 2 3; do
+            VERSION="$(git show origin/main:vcpkg.json | node tools/version.cjs --canary -)"
+            git ls-remote --exit-code --tags origin "refs/tags/${UNIT}-canary-v${VERSION}" >/dev/null || break
+            [ "$attempt" = 3 ] && { echo "::error::同じ版のタグ ${UNIT}-canary-v${VERSION} があり、版を付け直せませんでした。"; exit 1; }
+            echo "同じ版のタグ ${UNIT}-canary-v${VERSION} があるため、次の刻みまで待って版を付け直します。"
+            sleep 87
+          done
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "label=${VERSION}-canary (build id: ${{ github.run_id }})" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "file=${UNIT}-canary${MID}-${VERSION}.${EXT}" >> "$GITHUB_OUTPUT"
+
+      - name: MSVC 開発環境（x64）を有効化
+        if: steps.gate.outputs.should_run == 'true' && steps.v.outputs.active_canary == 'false'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: ツールチェーンと vcpkg baseline を準備
+        if: steps.gate.outputs.should_run == 'true' && steps.v.outputs.active_canary == 'false'
+        shell: pwsh
+        run: |
+          $vsLlvm = "C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\Llvm\x64\bin"
+          if (Test-Path "$vsLlvm\clang-cl.exe") {
+            $env:PATH = "$vsLlvm;$env:PATH"
+          }
+          $needLlvm = $true
+          if (Get-Command clang-cl -ErrorAction SilentlyContinue) {
+            $verText = (clang-cl --version | Select-Object -First 1)
+            Write-Host "検出された clang-cl: $verText"
+            if ($verText -match 'clang version (\d+)\.') {
+              if ([int]$Matches[1] -ge 22) {
+                $needLlvm = $false
+                (Split-Path (Get-Command clang-cl).Source) | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+              }
+            }
+          }
+          if ($needLlvm) {
+            Write-Host "MSVC 14.52 向けに LLVM 23.1.7 (x64) を取得します"
+            $llvmDir = "${{ runner.temp }}\llvm-23.1.7"
+            $archive = "${{ runner.temp }}\clang+llvm-23.1.7-x86_64-pc-windows-msvc.tar.xz"
+            New-Item -ItemType Directory -Force -Path $llvmDir | Out-Null
+            Invoke-WebRequest -Uri "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.7/clang+llvm-23.1.7-x86_64-pc-windows-msvc.tar.xz" -OutFile $archive
+            7z x -y $archive "-o${{ runner.temp }}" | Out-Null
+            $tarFile = "${{ runner.temp }}\clang+llvm-23.1.7-x86_64-pc-windows-msvc.tar"
+            7z x -y $tarFile "-o$llvmDir" | Out-Null
+            $llvmBin = "$llvmDir\clang+llvm-23.1.7-x86_64-pc-windows-msvc\bin"
+            $env:PATH = "$llvmBin;$env:PATH"
+            $llvmBin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          }
+          $vcpkgRoot = if ($env:VCPKG_ROOT -and (Test-Path $env:VCPKG_ROOT)) {
+            $env:VCPKG_ROOT
+          } else {
+            $env:VCPKG_INSTALLATION_ROOT
+          }
+          if (-not $vcpkgRoot -or -not (Test-Path $vcpkgRoot)) {
+            throw "VCPKG_ROOT / VCPKG_INSTALLATION_ROOT が見つかりません"
+          }
+          $archiveDir = "${{ runner.temp }}\vcpkg-archives"
+          New-Item -ItemType Directory -Force -Path $archiveDir | Out-Null
+          "VCPKG_ROOT=$vcpkgRoot" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "VCPKG_BINARY_SOURCES=clear;files,$archiveDir,readwrite" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          if (Test-Path "$vcpkgRoot\.git") {
+            $baseline = (Get-Content -Raw vcpkg.json | ConvertFrom-Json).'builtin-baseline'
+            git -C "$vcpkgRoot" fetch --filter=blob:none origin "$baseline"
+          }
+          clang-cl --version
+          cmake --version
+          ninja --version
+
+      - name: vcpkg バイナリキャッシュを復元
+        id: vcpkg-restore
+        if: steps.gate.outputs.should_run == 'true' && steps.v.outputs.active_canary == 'false'
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/vcpkg-archives
+          key: vcpkg-x64-windows-clang-cl-${{ hashFiles('vcpkg.json') }}
+          restore-keys: |
+            vcpkg-x64-windows-clang-cl-
+
+      - name: Configure (windows-clang-cl-release)
+        if: steps.gate.outputs.should_run == 'true' && steps.v.outputs.active_canary == 'false'
+        shell: pwsh
+        env:
+          AUTOMOTIVE_NETWORK_LAB_VERSION_OVERRIDE: ${{ steps.v.outputs.label }}
+        run: cmake --preset windows-clang-cl-release "-DANL_BUILD_TESTS=OFF" "-DVCPKG_INSTALL_OPTIONS=--x-buildtrees-root=D:/vb"
+
+      - name: vcpkg バイナリキャッシュを保存
+        if: always() && steps.gate.outputs.should_run == 'true' && steps.v.outputs.active_canary == 'false' && steps.vcpkg-restore.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/vcpkg-archives
+          key: vcpkg-x64-windows-clang-cl-${{ hashFiles('vcpkg.json') }}
+
+      - name: Build and package
+        if: steps.gate.outputs.should_run == 'true' && steps.v.outputs.active_canary == 'false'
+        shell: pwsh
+        env:
+          AUTOMOTIVE_NETWORK_LAB_VERSION_OVERRIDE: ${{ steps.v.outputs.label }}
+          BUILD_VERSION: ${{ steps.v.outputs.label }}
+          FILE: ${{ steps.v.outputs.file }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          cmake --build --preset windows-clang-cl-release --parallel
+
+          Push-Location ui
+          npm ci
+          npm run build
+          Pop-Location
+
+          $binDir = "build\windows-clang-cl-release\bin"
+          $engVer = (& "$binDir\anl_engine.exe" --version | Out-String).Trim()
+          $protoVer = (& "$binDir\anl_proto_runner.exe" --version | Out-String).Trim()
+          Write-Host "anl_engine --version: $engVer"
+          Write-Host "anl_proto_runner --version: $protoVer"
+          if (-not $engVer.Contains($env:BUILD_VERSION)) {
+            throw "anl_engine の版表記が期待値と一致しません: $engVer != $($env:BUILD_VERSION)"
+          }
+          if (-not $protoVer.Contains($env:BUILD_VERSION)) {
+            throw "anl_proto_runner の版表記が期待値と一致しません: $protoVer != $($env:BUILD_VERSION)"
+          }
+          & "$binDir\anl_proto_runner.exe" --protocol vhal --mode remote_grpc --count 4
+          if ($LASTEXITCODE -ne 0) { throw "anl_proto_runner vhal スモーク検証が失敗しました" }
+          & "$binDir\anl_engine.exe" validate --scenario scenarios/topologies/b2_canfd_vhal_grpc_aaos.json
+          if ($LASTEXITCODE -ne 0) { throw "anl_engine validate スモーク検証が失敗しました" }
+          $uiMatched = Get-ChildItem -Path "ui\dist\assets" -Filter "*.js" | Select-String -SimpleMatch $env:BUILD_VERSION -Quiet
+          if (-not $uiMatched) {
+            throw "ui/dist のビルド成果物に版表記 ($($env:BUILD_VERSION)) が埋め込まれていません"
+          }
+
+          $stage = "${{ runner.temp }}\canary-stage"
+          if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
+          New-Item -ItemType Directory -Force -Path "$stage\bin", "$stage\ui" | Out-Null
+          Copy-Item "$binDir\anl_engine.exe" "$stage\bin\"
+          Copy-Item "$binDir\anl_proto_runner.exe" "$stage\bin\"
+          Get-ChildItem -Path $binDir -Filter "*.dll" | Copy-Item -Destination "$stage\bin\"
+          Copy-Item -Recurse "ui\dist\*" "$stage\ui\"
+          Copy-Item -Recurse "scenarios" "$stage\scenarios"
+          Copy-Item -Recurse "protocols" "$stage\protocols"
+          Copy-Item "README.md" "$stage\README.md"
+          if (Test-Path "release-notes.md") { Copy-Item "release-notes.md" "$stage\release-notes.md" }
+
+          if (Test-Path $env:FILE) { Remove-Item -Force $env:FILE }
+          Compress-Archive -Path "$stage\*" -DestinationPath $env:FILE -CompressionLevel Optimal
+          if (-not (Test-Path $env:FILE)) {
+            throw "配布ファイル $($env:FILE) の作成に失敗しました"
+          }
+
+          $osCaption = (Get-CimInstance Win32_OperatingSystem).Caption
+          $osVer = (Get-CimInstance Win32_OperatingSystem).Version
+          $clangLine = (clang-cl --version | Select-Object -First 1)
+          $cmakeLine = (cmake --version | Select-Object -First 1)
+          $ninjaLine = (ninja --version | Select-Object -First 1)
+          $nodeLine = (node --version | Select-Object -First 1)
+          @(
+            "## Canary Release ビルド環境"
+            "- **OS**: $osCaption ($osVer, x64 / GitHub Actions windows-latest)"
+            "- **コンパイラ**: $clangLine"
+            "- **CMake**: $cmakeLine"
+            "- **Ninja**: $ninjaLine"
+            "- **Node.js**: $nodeLine"
+            "- **配布版**: $($env:BUILD_VERSION)"
+          ) -join "`n" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+
+      - name: Publish canary prerelease
+        if: steps.gate.outputs.should_run == 'true' && steps.v.outputs.active_canary == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.v.outputs.version }}
+          LABEL: ${{ steps.v.outputs.label }}
+          SHA: ${{ steps.v.outputs.sha }}
+          FILE: ${{ steps.v.outputs.file }}
+        run: |
+          TAG="${UNIT}-canary-v${VERSION}"
+          node tools/release-body.cjs "$VERSION" "$TAG" "${GITHUB_REPOSITORY}" "$RUNNER_TEMP/body.md" --canary "$LABEL" "$SHA"
+          gh release create "$TAG" "$FILE" --target "$SHA" --prerelease --latest=false \
+            --title "${UNIT} Canary ${LABEL}" --notes-file "$RUNNER_TEMP/body.md"
+          for old_tag in $(gh release list --limit 30 --json tagName,isPrerelease | jq -r --arg u "${UNIT}-canary" '.[] | select(.isPrerelease and (.tagName == $u or (.tagName | startswith($u + "-v")))) | .tagName'); do
+            if [ "$old_tag" != "$TAG" ]; then
+              gh release delete "$old_tag" --yes || echo "旧 Canary リリース（${old_tag}）の削除をスキップしました。"
+            fi
+          done

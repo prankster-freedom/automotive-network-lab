@@ -1,0 +1,233 @@
+name: Release
+on:
+  push:
+    branches: [main]
+    paths: ["vcpkg.json"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    timeout-minutes: 150
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      UNIT: automotive-network-lab
+      TARGET: windows-x64
+      EXT: zip
+      VCPKG_DISABLE_METRICS: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Node.js 26 LTS をセットアップ
+        uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      - name: Check if tag already exists
+        id: check
+        run: |
+          git fetch --tags --force origin
+          VERSION="$(node tools/version.cjs)"
+          TAG="${UNIT}-v${VERSION}"
+          MID="${TARGET:+-$TARGET}"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "label=${VERSION} (build id: ${{ github.run_id }})" >> "$GITHUB_OUTPUT"
+          echo "file=${UNIT}${MID}-${VERSION}.${EXT}" >> "$GITHUB_OUTPUT"
+          if git rev-parse -q --verify "refs/tags/${TAG}" > /dev/null || git rev-parse -q --verify "refs/tags/v${VERSION}" > /dev/null; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "タグ ${TAG} または v${VERSION} は作成済みのため、リリースをスキップします。"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "タグ ${TAG} が未作成のため、正式リリースを実行します。"
+          fi
+
+      - name: Check release notes
+        if: steps.check.outputs.exists == 'false'
+        run: node tools/release-body.cjs "${{ steps.check.outputs.version }}" "${{ steps.check.outputs.tag }}" "${{ github.repository }}" "$RUNNER_TEMP/release-body.md"
+
+      - name: MSVC 開発環境（x64）を有効化
+        if: steps.check.outputs.exists == 'false'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: ツールチェーンと vcpkg baseline を準備
+        if: steps.check.outputs.exists == 'false'
+        shell: pwsh
+        run: |
+          $vsLlvm = "C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\Llvm\x64\bin"
+          if (Test-Path "$vsLlvm\clang-cl.exe") {
+            $env:PATH = "$vsLlvm;$env:PATH"
+          }
+          $needLlvm = $true
+          if (Get-Command clang-cl -ErrorAction SilentlyContinue) {
+            $verText = (clang-cl --version | Select-Object -First 1)
+            Write-Host "検出された clang-cl: $verText"
+            if ($verText -match 'clang version (\d+)\.') {
+              if ([int]$Matches[1] -ge 22) {
+                $needLlvm = $false
+                (Split-Path (Get-Command clang-cl).Source) | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+              }
+            }
+          }
+          if ($needLlvm) {
+            Write-Host "MSVC 14.52 向けに LLVM 23.1.7 (x64) を取得します"
+            $llvmDir = "${{ runner.temp }}\llvm-23.1.7"
+            $archive = "${{ runner.temp }}\clang+llvm-23.1.7-x86_64-pc-windows-msvc.tar.xz"
+            New-Item -ItemType Directory -Force -Path $llvmDir | Out-Null
+            Invoke-WebRequest -Uri "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.7/clang+llvm-23.1.7-x86_64-pc-windows-msvc.tar.xz" -OutFile $archive
+            7z x -y $archive "-o${{ runner.temp }}" | Out-Null
+            $tarFile = "${{ runner.temp }}\clang+llvm-23.1.7-x86_64-pc-windows-msvc.tar"
+            7z x -y $tarFile "-o$llvmDir" | Out-Null
+            $llvmBin = "$llvmDir\clang+llvm-23.1.7-x86_64-pc-windows-msvc\bin"
+            $env:PATH = "$llvmBin;$env:PATH"
+            $llvmBin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          }
+          $vcpkgRoot = if ($env:VCPKG_ROOT -and (Test-Path $env:VCPKG_ROOT)) {
+            $env:VCPKG_ROOT
+          } else {
+            $env:VCPKG_INSTALLATION_ROOT
+          }
+          if (-not $vcpkgRoot -or -not (Test-Path $vcpkgRoot)) {
+            throw "VCPKG_ROOT / VCPKG_INSTALLATION_ROOT が見つかりません"
+          }
+          $archiveDir = "${{ runner.temp }}\vcpkg-archives"
+          New-Item -ItemType Directory -Force -Path $archiveDir | Out-Null
+          "VCPKG_ROOT=$vcpkgRoot" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "VCPKG_BINARY_SOURCES=clear;files,$archiveDir,readwrite" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          if (Test-Path "$vcpkgRoot\.git") {
+            $baseline = (Get-Content -Raw vcpkg.json | ConvertFrom-Json).'builtin-baseline'
+            git -C "$vcpkgRoot" fetch --filter=blob:none origin "$baseline"
+          }
+          clang-cl --version
+          cmake --version
+          ninja --version
+
+      - name: vcpkg バイナリキャッシュを復元
+        id: vcpkg-restore
+        if: steps.check.outputs.exists == 'false'
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/vcpkg-archives
+          key: vcpkg-x64-windows-clang-cl-${{ hashFiles('vcpkg.json') }}
+          restore-keys: |
+            vcpkg-x64-windows-clang-cl-
+
+      - name: Configure (windows-clang-cl-release)
+        if: steps.check.outputs.exists == 'false'
+        shell: pwsh
+        env:
+          AUTOMOTIVE_NETWORK_LAB_VERSION_OVERRIDE: ${{ steps.check.outputs.label }}
+        run: cmake --preset windows-clang-cl-release "-DANL_BUILD_TESTS=OFF" "-DVCPKG_INSTALL_OPTIONS=--x-buildtrees-root=D:/vb"
+
+      - name: vcpkg バイナリキャッシュを保存
+        if: always() && steps.check.outputs.exists == 'false' && steps.vcpkg-restore.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/vcpkg-archives
+          key: vcpkg-x64-windows-clang-cl-${{ hashFiles('vcpkg.json') }}
+
+      - name: Build and package
+        if: steps.check.outputs.exists == 'false'
+        shell: pwsh
+        env:
+          AUTOMOTIVE_NETWORK_LAB_VERSION_OVERRIDE: ${{ steps.check.outputs.label }}
+          BUILD_VERSION: ${{ steps.check.outputs.label }}
+          FILE: ${{ steps.check.outputs.file }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          cmake --build --preset windows-clang-cl-release --parallel
+
+          Push-Location ui
+          npm ci
+          npm run build
+          Pop-Location
+
+          $binDir = "build\windows-clang-cl-release\bin"
+          $engVer = (& "$binDir\anl_engine.exe" --version | Out-String).Trim()
+          $protoVer = (& "$binDir\anl_proto_runner.exe" --version | Out-String).Trim()
+          Write-Host "anl_engine --version: $engVer"
+          Write-Host "anl_proto_runner --version: $protoVer"
+          if (-not $engVer.Contains($env:BUILD_VERSION)) {
+            throw "anl_engine の版表記が期待値と一致しません: $engVer != $($env:BUILD_VERSION)"
+          }
+          if (-not $protoVer.Contains($env:BUILD_VERSION)) {
+            throw "anl_proto_runner の版表記が期待値と一致しません: $protoVer != $($env:BUILD_VERSION)"
+          }
+          & "$binDir\anl_proto_runner.exe" --protocol vhal --mode remote_grpc --count 4
+          if ($LASTEXITCODE -ne 0) { throw "anl_proto_runner vhal スモーク検証が失敗しました" }
+          & "$binDir\anl_engine.exe" validate --scenario scenarios/topologies/b2_canfd_vhal_grpc_aaos.json
+          if ($LASTEXITCODE -ne 0) { throw "anl_engine validate スモーク検証が失敗しました" }
+          $uiMatched = Get-ChildItem -Path "ui\dist\assets" -Filter "*.js" | Select-String -SimpleMatch $env:BUILD_VERSION -Quiet
+          if (-not $uiMatched) {
+            throw "ui/dist のビルド成果物に版表記 ($($env:BUILD_VERSION)) が埋め込まれていません"
+          }
+
+          $stage = "${{ runner.temp }}\release-stage"
+          if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
+          New-Item -ItemType Directory -Force -Path "$stage\bin", "$stage\ui" | Out-Null
+          Copy-Item "$binDir\anl_engine.exe" "$stage\bin\"
+          Copy-Item "$binDir\anl_proto_runner.exe" "$stage\bin\"
+          Get-ChildItem -Path $binDir -Filter "*.dll" | Copy-Item -Destination "$stage\bin\"
+          Copy-Item -Recurse "ui\dist\*" "$stage\ui\"
+          Copy-Item -Recurse "scenarios" "$stage\scenarios"
+          Copy-Item -Recurse "protocols" "$stage\protocols"
+          Copy-Item "README.md" "$stage\README.md"
+          Copy-Item "release-notes.md" "$stage\release-notes.md"
+
+          if (Test-Path $env:FILE) { Remove-Item -Force $env:FILE }
+          Compress-Archive -Path "$stage\*" -DestinationPath $env:FILE -CompressionLevel Optimal
+          if (-not (Test-Path $env:FILE)) {
+            throw "配布ファイル $($env:FILE) の作成に失敗しました"
+          }
+
+          $osCaption = (Get-CimInstance Win32_OperatingSystem).Caption
+          $osVer = (Get-CimInstance Win32_OperatingSystem).Version
+          $clangLine = (clang-cl --version | Select-Object -First 1)
+          $cmakeLine = (cmake --version | Select-Object -First 1)
+          $ninjaLine = (ninja --version | Select-Object -First 1)
+          $nodeLine = (node --version | Select-Object -First 1)
+          @(
+            "## Official Release ビルド環境"
+            "- **OS**: $osCaption ($osVer, x64 / GitHub Actions windows-latest)"
+            "- **コンパイラ**: $clangLine"
+            "- **CMake**: $cmakeLine"
+            "- **Ninja**: $ninjaLine"
+            "- **Node.js**: $nodeLine"
+            "- **配布版**: $($env:BUILD_VERSION)"
+          ) -join "`n" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+
+      - name: Create tag and GitHub Release
+        if: steps.check.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.check.outputs.version }}
+          TAG: ${{ steps.check.outputs.tag }}
+          LABEL: ${{ steps.check.outputs.label }}
+          FILE: ${{ steps.check.outputs.file }}
+          ACTOR: ${{ github.actor }}
+          ACTOR_ID: ${{ github.actor_id }}
+        run: |
+          git config user.name "$ACTOR"
+          git config user.email "${ACTOR_ID}+${ACTOR}@users.noreply.github.com"
+          printf '%s %s\n\nBUILD_VERSION: %s\n' "$UNIT" "$VERSION" "$LABEL" > "$RUNNER_TEMP/tag-message.txt"
+          git tag -a "$TAG" HEAD -F "$RUNNER_TEMP/tag-message.txt"
+          git push origin "$TAG"
+          gh release create "$TAG" "$FILE" --verify-tag --latest --title "${UNIT} ${VERSION}" --notes-file "$RUNNER_TEMP/release-body.md"
