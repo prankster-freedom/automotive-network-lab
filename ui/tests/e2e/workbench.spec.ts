@@ -613,3 +613,41 @@ test('E2E ワークベンチ: 未接続時の再接続導線と大遅延 ms 単�
     await page.screenshot({ path: `${GALLEY_DIR}/workbench-ms-compare-light-1440.png`, fullPage: true });
   }
 });
+
+test('E2E ワークベンチ: トポロジフローアニメーション・プロトコル図解ステップ再生・CCDF 表示', async ({ page }) => {
+  if (LIVE_API) {
+    test.skip();
+    return;
+  }
+  await setupContractMock(page);
+  await page.goto('/');
+
+  // 1. トポロジフロー SVG アニメーションのデモ再生/停止トグル
+  const flowSvg = page.getByTestId('topology-flow-svg');
+  await expect(flowSvg).toBeVisible();
+  await expect(flowSvg).toHaveAttribute('data-animating', 'true');
+  await page.getByTestId('flow-demo-toggle').click();
+  await expect(flowSvg).toHaveAttribute('data-animating', 'false');
+  await page.getByTestId('flow-demo-toggle').click();
+  await expect(flowSvg).toHaveAttribute('data-animating', 'true');
+
+  // 2. プロトコル図解・6 境界ステップ再生（gRPC / vHAL / SOME/IP 重点切替）
+  await expect(page.getByTestId('protocol-explorer')).toBeVisible();
+  await page.getByTestId('proto-tab-vhal').click();
+  await expect(page.getByTestId('protocol-step-callout')).toContainText('CAN-FD');
+  await page.getByTestId('guide-next-btn').click();
+  await expect(page.getByTestId('protocol-seq-svg')).toHaveAttribute('data-step-index', '1');
+  await expect(page.getByTestId('protocol-step-callout')).toContainText('VUR FILTER');
+
+  await page.getByTestId('proto-mode-large_parcelable').click();
+  await expect(page.getByTestId('protocol-step-callout')).toContainText('8KB PROP');
+
+  await page.getByTestId('proto-tab-someip_avtp').click();
+  await expect(page.getByTestId('protocol-step-callout')).toContainText('SD OFFER');
+  await page.getByTestId('proto-mode-tcp_hol').click();
+  await expect(page.getByTestId('protocol-step-callout')).toContainText('TCP PUSH');
+
+  // 3. CCDF ヒストグラム領域の存在確認
+  await expect(page.getByTestId('chart-ccdf-svg')).toBeVisible();
+});
+

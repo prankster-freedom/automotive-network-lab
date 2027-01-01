@@ -162,3 +162,82 @@ export function renderCompareOverlaySvg(diff: MetricsDiffResult | null): string 
       </svg>
     </div>`;
 }
+
+export function renderHistogramCcdfSvg(
+  buckets: readonly { upper_bound_us: number; count: number; cumulative_pct: number; ccdf_pct: number }[] | undefined,
+  deadlineUs = 0,
+): string {
+  const width = 460;
+  const height = 196;
+  const padL = 52;
+  const padR = 44;
+  const padT = 16;
+  const padB = 30;
+  const plotW = width - padL - padR;
+  const plotH = height - padT - padB;
+
+  if (!buckets || buckets.length === 0) {
+    return `
+      <svg class="chart-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="遅延分布ヒストグラム・CCDF（データ待機中）" data-testid="chart-ccdf-svg">
+        <rect x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" rx="8" fill="none" stroke="var(--border-hairline)" stroke-dasharray="4 4"/>
+        <text x="${padL + plotW / 2}" y="${height / 2}" text-anchor="middle" fill="var(--ink-secondary)" font-size="11.5">計測データ受信後にヒストグラムと CCDF テール曲線を表示します</text>
+      </svg>`;
+  }
+
+  const maxCount = Math.max(1, ...buckets.map((b) => b.count));
+  const maxBoundUs = Math.max(1, ...buckets.map((b) => b.upper_bound_us));
+  const unit = chooseLatencyUnit([maxBoundUs]);
+  const barW = plotW / buckets.length;
+
+  const bars = buckets
+    .map((b, idx) => {
+      const h = (b.count / maxCount) * plotH;
+      const x = padL + idx * barW + 2;
+      const y = padT + plotH - h;
+      const fmt = formatLatencyInUnit(b.upper_bound_us, unit);
+      return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(4, barW - 4).toFixed(1)}" height="${Math.max(1, h).toFixed(1)}" rx="3" fill="var(--primary-soft)" stroke="var(--primary)" stroke-width="1"><title>≤ ${fmt.value} ${fmt.unit}: ${b.count} 件 (CCDF ${b.ccdf_pct.toFixed(1)}%)</title></rect>`;
+    })
+    .join('');
+
+  const ccdfPoints = buckets
+    .map((b, idx) => {
+      const cx = padL + idx * barW + barW / 2;
+      const cy = padT + plotH - (Math.min(100, Math.max(0, b.ccdf_pct)) / 100) * plotH;
+      return `${cx.toFixed(1)},${cy.toFixed(1)}`;
+    })
+    .join(' ');
+
+  let deadlineLine = '';
+  if (deadlineUs > 0 && deadlineUs <= maxBoundUs) {
+    const ratio = Math.min(1, deadlineUs / maxBoundUs);
+    const dx = padL + ratio * plotW;
+    const dFmt = formatLatencyInUnit(deadlineUs, unit);
+    deadlineLine = `
+      <line x1="${dx.toFixed(1)}" y1="${padT}" x2="${dx.toFixed(1)}" y2="${padT + plotH}" stroke="var(--danger)" stroke-width="1.6" stroke-dasharray="4 3"/>
+      <text x="${Math.min(width - padR - 4, dx + 4).toFixed(1)}" y="${padT + 11}" fill="var(--danger)" font-size="9.5" class="mono">DL ${dFmt.value}${dFmt.unit}</text>`;
+  }
+
+  const firstFmt = formatLatencyInUnit(buckets[0].upper_bound_us, unit);
+  const lastFmt = formatLatencyInUnit(buckets[buckets.length - 1].upper_bound_us, unit);
+
+  return `
+    <svg class="chart-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="遅延分布ヒストグラムと CCDF テール超過確率曲線" data-testid="chart-ccdf-svg">
+      <line x1="${padL}" y1="${padT}" x2="${width - padR}" y2="${padT}" stroke="var(--border-hairline)" stroke-width="1"/>
+      <line x1="${padL}" y1="${padT + plotH / 2}" x2="${width - padR}" y2="${padT + plotH / 2}" stroke="var(--border-hairline)" stroke-width="1" stroke-dasharray="3 3"/>
+      <line x1="${padL}" y1="${padT + plotH}" x2="${width - padR}" y2="${padT + plotH}" stroke="var(--border-hairline)" stroke-width="1"/>
+      <text x="${padL - 6}" y="${padT + 4}" text-anchor="end" fill="var(--ink-secondary)" font-size="9.5" class="mono">${maxCount}</text>
+      <text x="${padL - 6}" y="${padT + plotH + 3}" text-anchor="end" fill="var(--ink-secondary)" font-size="9.5" class="mono">0</text>
+      <text x="${width - padR + 6}" y="${padT + 4}" fill="var(--alert)" font-size="9.5" class="mono">100%</text>
+      <text x="${width - padR + 6}" y="${padT + plotH / 2 + 3}" fill="var(--alert)" font-size="9.5" class="mono">50%</text>
+      <text x="${width - padR + 6}" y="${padT + plotH + 3}" fill="var(--alert)" font-size="9.5" class="mono">0%</text>
+      ${bars}
+      ${
+        buckets.length > 1
+          ? `<polyline fill="none" stroke="var(--alert)" stroke-width="2.2" points="${ccdfPoints}" />`
+          : ''
+      }
+      ${deadlineLine}
+      <text x="${padL}" y="${height - 8}" fill="var(--ink-secondary)" font-size="9.5" class="mono">≤ ${firstFmt.value} ${firstFmt.unit}</text>
+      <text x="${width - padR}" y="${height - 8}" text-anchor="end" fill="var(--ink-secondary)" font-size="9.5" class="mono">≤ ${lastFmt.value} ${lastFmt.unit}</text>
+    </svg>`;
+}

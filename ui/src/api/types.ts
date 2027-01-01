@@ -2,14 +2,23 @@ export interface LatencyStatsUs {
   count: number;
   min_us: number;
   p50_us: number;
+  p90_us?: number;
   p95_us: number;
   p99_us: number;
   p999_us: number;
+  p9999_us?: number;
   max_us: number;
   mean_us: number;
   stddev_us: number;
   iqr_us: number;
   rfc3550_jitter_us: number;
+}
+
+export interface LatencyHistogramBucket {
+  upper_bound_us: number;
+  count: number;
+  cumulative_pct: number;
+  ccdf_pct: number;
 }
 
 export interface ClockDiagnostics {
@@ -32,6 +41,11 @@ export interface MetricsSnapshot {
   sample_count: number;
   dropped_count: number;
   ring_dropped_count: number;
+  warmup_skipped_count?: number;
+  non_monotonic_count?: number;
+  deadline_us?: number;
+  deadline_miss_count?: number;
+  deadline_miss_rate?: number;
   duration_sec: number;
   messages_per_sec: number;
   effective_payload_mbps: number;
@@ -47,6 +61,7 @@ export interface MetricsSnapshot {
     LatencyStatsUs,
     LatencyStatsUs,
   ];
+  latency_histogram?: LatencyHistogramBucket[];
   clock_diag: ClockDiagnostics;
 }
 
