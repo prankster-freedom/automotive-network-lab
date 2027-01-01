@@ -260,6 +260,14 @@ jobs:
           path: build/windows-clang-cl-release/junit-*.xml
           if-no-files-found: warn
 
+      - name: 全 9 シナリオのプロファイリング出力を保存
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-profiling-samples
+          path: work/ci_runs/
+          if-no-files-found: warn
+
   ui-tests:
     name: UI TypeScript Build, Vitest & Playwright L3
     needs: [changes]
