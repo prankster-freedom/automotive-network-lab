@@ -56,6 +56,8 @@ function auditProtocols() {
     'sovd_xcp',
     'secoc_pqc',
     'vss_mqtt_uprotocol',
+    'grpc_vss',
+    'vhal',
   ];
   for (const u of expectedUnits) {
     if (!units.includes(u)) {
@@ -243,6 +245,7 @@ function auditLicenseHygiene() {
 function auditMarkdownLinks() {
   const mdFiles = [
     path.join(ROOT, 'README.md'),
+    path.join(ROOT, 'release-notes.md'),
     path.join(ROOT, 'AGENTS.repo.md'),
     ...walkFiles(path.join(ROOT, 'doc'), (f) => f.endsWith('.md')),
     ...walkFiles(path.join(ROOT, 'protocols'), (f) => f.endsWith('.md')),
