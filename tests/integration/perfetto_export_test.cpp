@@ -7,6 +7,7 @@
 
 #include "core/clock_strategy.hpp"
 #include "core/trace_timestamps.hpp"
+#include "profiling/etw_provider.hpp"
 #include "profiling/exporters.hpp"
 #include "profiling/metrics_aggregator.hpp"
 
@@ -14,6 +15,7 @@ namespace {
 
 using anl::core::RunClockSelfDiagnostics;
 using anl::core::TraceTimestamps;
+using anl::profiling::EtwProvider;
 using anl::profiling::MetricsAggregator;
 using anl::profiling::PerfettoTraceExporter;
 using anl::profiling::WriteMetricsCsvFile;
@@ -24,9 +26,11 @@ TEST(PerfettoExportTest, ExportsJsonCsvAndPftraceArtifacts) {
       std::filesystem::path(ANL_SOURCE_DIR) / "work" / "test" / "perfetto_export";
   std::filesystem::create_directories(out_dir);
 
+  EtwProvider::Initialize();
   MetricsAggregator agg(128, "export-run", "A-1", "NativeBaseline");
   agg.SetClockDiagnostics(RunClockSelfDiagnostics(false));
   agg.SetRunDurationSec(0.5);
+  agg.SetDeadlineUs(50.0);
 
   std::vector<TraceTimestamps> events;
   for (uint64_t i = 1; i <= 10; ++i) {
@@ -46,8 +50,21 @@ TEST(PerfettoExportTest, ExportsJsonCsvAndPftraceArtifacts) {
     events.push_back(ts);
     ASSERT_TRUE(agg.Record(ts));
   }
+  {
+    TraceTimestamps dropped_ts;
+    dropped_ts.trace_id = 600;
+    dropped_ts.msg_seq_id = 11;
+    dropped_ts.signal_id = 42;
+    dropped_ts.payload_bytes = 64;
+    dropped_ts.wire_bytes = 80;
+    dropped_ts.dropped = true;
+    dropped_ts.t0_proto_tx_ns = 11'000'000ULL;
+    events.push_back(dropped_ts);
+    ASSERT_TRUE(agg.Record(dropped_ts));
+  }
   agg.DrainOnce(128);
   const auto snap = agg.BuildSnapshot();
+  EtwProvider::Shutdown();
 
   const std::filesystem::path json_path = out_dir / "summary.json";
   const std::filesystem::path csv_path = out_dir / "metrics.csv";
@@ -60,6 +77,12 @@ TEST(PerfettoExportTest, ExportsJsonCsvAndPftraceArtifacts) {
   EXPECT_GT(std::filesystem::file_size(json_path), 100U);
   EXPECT_GT(std::filesystem::file_size(csv_path), 100U);
   EXPECT_GT(std::filesystem::file_size(pf_path), 32U);
+
+  std::ifstream csv_in(csv_path);
+  std::string header;
+  ASSERT_TRUE(std::getline(csv_in, header));
+  EXPECT_NE(header.find("p90_us"), std::string::npos);
+  EXPECT_NE(header.find("p9999_us"), std::string::npos);
 }
 
 }  // namespace

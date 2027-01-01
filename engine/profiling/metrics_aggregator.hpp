@@ -8,6 +8,8 @@
 #include <string>
 #include <thread>
 
+#include <vector>
+
 #include "core/clock_strategy.hpp"
 #include "core/process_metrics.hpp"
 #include "core/trace_timestamps.hpp"
@@ -21,14 +23,23 @@ struct LatencyStatsUs {
   uint64_t count = 0;
   double min_us = 0.0;
   double p50_us = 0.0;
+  double p90_us = 0.0;
   double p95_us = 0.0;
   double p99_us = 0.0;
   double p999_us = 0.0;
+  double p9999_us = 0.0;
   double max_us = 0.0;
   double mean_us = 0.0;
   double stddev_us = 0.0;
   double iqr_us = 0.0;
   double rfc3550_jitter_us = 0.0;
+};
+
+struct LatencyHistogramBucket {
+  double upper_bound_us = 0.0;
+  uint64_t count = 0;
+  double cumulative_pct = 0.0;
+  double ccdf_pct = 0.0;
 };
 
 struct MetricsSnapshot {
@@ -38,6 +49,11 @@ struct MetricsSnapshot {
   uint64_t sample_count = 0;
   uint64_t dropped_count = 0;
   uint64_t ring_dropped_count = 0;
+  uint64_t warmup_skipped_count = 0;
+  uint64_t non_monotonic_count = 0;
+  double deadline_us = 0.0;
+  uint64_t deadline_miss_count = 0;
+  double deadline_miss_rate = 0.0;
   double duration_sec = 0.0;
   double messages_per_sec = 0.0;
   double effective_payload_mbps = 0.0;
@@ -47,6 +63,7 @@ struct MetricsSnapshot {
   uint64_t working_set_bytes = 0;
   LatencyStatsUs total_latency;
   std::array<LatencyStatsUs, 5> segment_latency;  // T1-T0, T2-T1, T3-T2, T4-T3, T5-T4
+  std::vector<LatencyHistogramBucket> latency_histogram;
   anl::core::ClockDiagnostics clock_diag;
 };
 
@@ -67,6 +84,8 @@ class MetricsAggregator {
 
   void SetClockDiagnostics(const anl::core::ClockDiagnostics& diag);
   void SetRunDurationSec(double duration_sec) noexcept;
+  void SetDeadlineUs(double deadline_us) noexcept;
+  void SetWarmupSamples(uint64_t warmup_samples) noexcept;
 
   // Ring Buffer を排出し、統計を集計する。
   std::size_t DrainOnce(std::size_t max_items = 4096);
@@ -81,6 +100,8 @@ class MetricsAggregator {
  private:
   void RecordSampleLocked(const anl::core::TraceTimestamps& ts) noexcept;
   [[nodiscard]] static LatencyStatsUs BuildStats(hdr_histogram* h, double rfc_jitter_us) noexcept;
+  [[nodiscard]] static std::vector<LatencyHistogramBucket> BuildHistogramBuckets(
+      hdr_histogram* h) noexcept;
 
   std::string run_id_;
   std::string scenario_id_;
@@ -96,6 +117,11 @@ class MetricsAggregator {
 
   uint64_t total_samples_ = 0;
   uint64_t dropped_samples_ = 0;
+  uint64_t warmup_target_samples_ = 0;
+  uint64_t warmup_skipped_samples_ = 0;
+  uint64_t non_monotonic_samples_ = 0;
+  double deadline_us_ = 0.0;
+  uint64_t deadline_miss_samples_ = 0;
   uint64_t total_payload_bytes_ = 0;
   uint64_t total_wire_bytes_ = 0;
   uint64_t min_t0_ns_ = 0;
