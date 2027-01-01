@@ -1,6 +1,6 @@
 # automotive-network-lab
 
-版: **0.1.0**
+版: **0.2.0**
 
 PC 1 台完結で車載ネットワークプロトコルの単体リファレンス実装・4 種図解（Lucivo 互換）・組み合わせ E2E 性能評価ワークベンチを提供する実験環境です。
 
@@ -71,11 +71,11 @@ ctest --preset linux-clang-release -L L3 --output-on-failure
 
 全履歴は [release-notes.md](release-notes.md) を参照してください。
 
-### 未リリース
+### 0.2.0（2027-01-01）
 
-- feat(engine): COVESA VSS / Kuksa.val v2 互換 gRPC Databroker（`grpc_vss`）および AOSP Virtualized AAOS Remote Vehicle HAL / IN-PROC AIDL 模擬（`vhal`）のリファレンス実装・4 種図解・拡張シナリオ 2 本（`b2_canfd_vhal_grpc_aaos`, `c2_vss_grpc_mqtt_v2c`）を追加しました
-- fix(ui): リアルタイム更新時のフォーカス・ドラッグ・トグル状態維持、実行中入力ロック、1 点目グラフマーカー、全画面単位自動統一（`µs`/`ms`）、ジッタスライダ・副統計・過去ラン成果物切替・パスコピー・再接続導線、中幅 2 列 Bento / モバイル 1 列レスポンシブ表示を修正しました
-- ci(release): `tools/version.cjs`（`vcpkg.json` 基準）と Canary プレリリース自動配布ワークフロー（`.github/workflows/canary-release.yml`）を整備しました
+- feat: COVESA VSS（Kuksa.val v2 互換）gRPC Databroker および Virtualized AAOS Vehicle HAL（Remote gRPC / IN-PROC AIDL 模擬）の単体リファレンス実装、4 種図解リファレンス、および E2E 比較シナリオ 2 種を追加しました
+- feat: ヘッドレス計測エンジンおよび単体プロトコル実行 CLI にバージョン表示オプション（`--version` / `-V`）を追加しました
+- fix: Web ワークベンチ UI において、リアルタイム計測中の操作状態（フォーカス・スライダ操作・系列表示切替）の維持、実行中の開始条件ロック、単一サンプル受信時のグラフ描画、大遅延時の表示単位（`µs` / `ms`）自動統一、ジッタ注入・副統計表示・過去ラン成果物の参照とパスコピー・再接続導線、およびタブレット・モバイル幅でのレスポンシブ表示を改善しました
 
 ### 0.1.0（2027-01-01）
 
