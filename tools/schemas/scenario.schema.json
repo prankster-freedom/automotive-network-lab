@@ -25,8 +25,10 @@
         "a2_ctrl_xcp_can_contention",
         "b1_adasis_someip_dds_zenoh",
         "b2_qnx_meter_vs_hv_aaos_ivi",
+        "b2_canfd_vhal_grpc_aaos",
         "c1_h3_vs_tcp_sovd_pqc_diag",
-        "c2_vss_uprotocol_mqtt_v2c"
+        "c2_vss_uprotocol_mqtt_v2c",
+        "c2_vss_grpc_mqtt_v2c"
       ]
     },
     "profile_name": {

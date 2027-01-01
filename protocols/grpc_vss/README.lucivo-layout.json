@@ -1,0 +1,23 @@
+{
+  "v": 1,
+  "diagrams": {
+    "grpc_vss_net": {
+      "v": 1,
+      "diagram": "flowchart",
+      "nodes": {},
+      "edges": {}
+    },
+    "grpc_vss_dep": {
+      "v": 1,
+      "diagram": "flowchart",
+      "nodes": {},
+      "edges": {}
+    },
+    "grpc_vss_pkg": {
+      "v": 1,
+      "diagram": "plantuml-package",
+      "nodes": {},
+      "edges": {}
+    }
+  }
+}

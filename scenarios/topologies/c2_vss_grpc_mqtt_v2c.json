@@ -1,0 +1,71 @@
+{
+  "scenario_id": "c2_vss_grpc_mqtt_v2c",
+  "title": "C-2 拡張ベンチマーク: VSS Databroker (gRPC) vs MQTT 5.0 V2C 比較",
+  "description": "COVESA VSS 信号を Kuksa.val v2 互換 gRPC Databroker（HTTP/2 + Protobuf）で車内集約し、MQTT 5.0（uProtocol 封入）V2C 経路と遅延・ペイロード特性を直接対比するシナリオ。",
+  "use_case": "C-2",
+  "topology_kind": "c2_vss_grpc_mqtt_v2c",
+  "profile_name": "NativeBaseline",
+  "nodes": [
+    {
+      "id": "vss_grpc_databroker",
+      "role": "client",
+      "protocol_id": "grpc_vss",
+      "transport_mode": "server_stream",
+      "local_ip": "127.0.0.1",
+      "local_port": 0
+    },
+    {
+      "id": "tcu_v2c_bridge",
+      "role": "gateway",
+      "protocol_id": "vss_mqtt",
+      "transport_mode": "mqtt5_loopback",
+      "local_ip": "127.0.0.1",
+      "local_port": 0
+    },
+    {
+      "id": "v2c_cloud_broker",
+      "role": "server",
+      "protocol_id": "vss_mqtt",
+      "transport_mode": "mqtt5_loopback",
+      "local_ip": "127.0.0.1",
+      "local_port": 0
+    }
+  ],
+  "links": [
+    {
+      "id": "link_vss_grpc",
+      "source": "vss_grpc_databroker",
+      "target": "tcu_v2c_bridge",
+      "protocol_id": "grpc_vss",
+      "bandwidth_bps": 1000000000,
+      "base_delay_us": 50.0,
+      "jitter_us": 10.0,
+      "loss_rate": 0.0,
+      "profile_name": "NativeBaseline"
+    },
+    {
+      "id": "link_tcu_mqtt5",
+      "source": "tcu_v2c_bridge",
+      "target": "v2c_cloud_broker",
+      "protocol_id": "vss_mqtt",
+      "bandwidth_bps": 20000000,
+      "base_delay_us": 400.0,
+      "jitter_us": 60.0,
+      "loss_rate": 0.0,
+      "profile_name": "NativeBaseline"
+    }
+  ],
+  "traffic": {
+    "period_us": 10000,
+    "message_count": 12,
+    "payload_bytes": 128,
+    "continuous_interval_ms": 180,
+    "seed": 607,
+    "clock_strategy": "virtual",
+    "enable_vsomeip_hop": false
+  },
+  "thresholds": {
+    "max_p99_us": 500000.0,
+    "max_loss_rate": 0.05
+  }
+}

@@ -10,6 +10,7 @@
 #include <glaze/glaze.hpp>
 #include <sstream>
 
+#include "anl_version.hpp"
 #include "control/metrics_diff.hpp"
 #include "core/clock_strategy.hpp"
 #include "platform/platform_presets.hpp"
@@ -64,7 +65,7 @@ struct JsonClockDiagDto {
 
 struct HealthResponseDto {
   std::string status = "ok";
-  std::string version = "0.1.0";
+  std::string version = kAnlVersionString;
   std::string ws_url;
   JsonClockDiagDto clock_diag;
   std::vector<std::string> presets;
@@ -395,7 +396,10 @@ void ControlServer::RegisterRoutes() {
           item.loss_rate = rec.completed_result.snapshot.loss_rate;
         } else if (rec.session) {
           item.status = rec.session->Status();
-          const auto snap = rec.session->CurrentSnapshot();
+          const auto last = rec.session->LastResult();
+          const auto snap = (item.status != "running" && last.snapshot.sample_count > 0)
+                                ? last.snapshot
+                                : rec.session->CurrentSnapshot();
           item.p99_us = snap.total_latency.p99_us;
           item.p50_us = snap.total_latency.p50_us;
           item.messages_per_sec = snap.messages_per_sec;

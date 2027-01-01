@@ -3,7 +3,9 @@ cmake_minimum_required(VERSION 3.30)
 # CMake 3.30 以降の新規ポリシー（URL ダウンロード時刻・FetchContent 最適化）を明示
 cmake_policy(SET CMP0135 NEW)
 
-project(automotive_network_lab VERSION 0.1.0 LANGUAGES C CXX)
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/vcpkg.json" _ANL_VCPKG_MANIFEST_JSON)
+string(JSON _ANL_VCPKG_VERSION GET "${_ANL_VCPKG_MANIFEST_JSON}" "version-semver")
+project(automotive_network_lab VERSION ${_ANL_VCPKG_VERSION} LANGUAGES C CXX)
 
 set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -47,6 +49,22 @@ find_package(OpenSSL REQUIRED)
 find_package(ngtcp2 CONFIG REQUIRED)
 find_package(nghttp3 CONFIG REQUIRED)
 find_package(PahoMqttCpp CONFIG REQUIRED)
+find_package(Protobuf CONFIG REQUIRED)
+find_package(gRPC CONFIG REQUIRED)
+
+# 空白・括弧を含む版表記 (build id 等) でも Windows Ninja クォート崩れを防ぐためヘッダ出力する。
+if(DEFINED ENV{AUTOMOTIVE_NETWORK_LAB_VERSION_OVERRIDE} AND NOT "$ENV{AUTOMOTIVE_NETWORK_LAB_VERSION_OVERRIDE}" STREQUAL "")
+  set(ANL_VERSION_STRING "$ENV{AUTOMOTIVE_NETWORK_LAB_VERSION_OVERRIDE}")
+else()
+  set(ANL_VERSION_STRING "${PROJECT_VERSION}")
+endif()
+string(REPLACE "\\" "\\\\" ANL_VERSION_STRING_ESCAPED "${ANL_VERSION_STRING}")
+string(REPLACE "\"" "\\\"" ANL_VERSION_STRING_ESCAPED "${ANL_VERSION_STRING_ESCAPED}")
+file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/generated")
+file(WRITE "${CMAKE_BINARY_DIR}/generated/anl_version.hpp"
+  "#pragma once\n"
+  "inline constexpr const char* kAnlVersionString = \"${ANL_VERSION_STRING_ESCAPED}\";\n"
+)
 
 set(ANL_HDR_HISTOGRAM_TARGET
   $<IF:$<TARGET_EXISTS:hdr_histogram::hdr_histogram>,hdr_histogram::hdr_histogram,hdr_histogram::hdr_histogram_static>
@@ -310,7 +328,11 @@ add_library(anl_core STATIC
   engine/core/process_metrics.cpp
 )
 target_compile_features(anl_core PUBLIC cxx_std_20)
-target_include_directories(anl_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/engine")
+target_include_directories(anl_core
+  PUBLIC
+    "${CMAKE_CURRENT_SOURCE_DIR}/engine"
+    "${CMAKE_BINARY_DIR}/generated"
+)
 anl_configure_target(anl_core)
 if(WIN32)
   target_link_libraries(anl_core PUBLIC winmm psapi)
@@ -412,6 +434,73 @@ target_link_libraries(anl_adapter_someip_avtp
 )
 anl_configure_target(anl_adapter_someip_avtp)
 
+# ---- engine/adapters/grpc_vhal (Kuksa/VSS 互換 gRPC + AAOS Remote VHAL) ----
+set(ANL_GRPC_VHAL_PROTO "${CMAKE_CURRENT_SOURCE_DIR}/engine/adapters/grpc_vhal/proto/automotive_vss_vhal.proto")
+set(ANL_GRPC_VHAL_GEN_DIR "${CMAKE_BINARY_DIR}/generated/grpc_vhal")
+set(ANL_GRPC_VHAL_PB_CC "${ANL_GRPC_VHAL_GEN_DIR}/automotive_vss_vhal.pb.cc")
+set(ANL_GRPC_VHAL_PB_H "${ANL_GRPC_VHAL_GEN_DIR}/automotive_vss_vhal.pb.h")
+set(ANL_GRPC_VHAL_GRPC_CC "${ANL_GRPC_VHAL_GEN_DIR}/automotive_vss_vhal.grpc.pb.cc")
+set(ANL_GRPC_VHAL_GRPC_H "${ANL_GRPC_VHAL_GEN_DIR}/automotive_vss_vhal.grpc.pb.h")
+
+file(MAKE_DIRECTORY "${ANL_GRPC_VHAL_GEN_DIR}")
+add_custom_command(
+  OUTPUT
+    "${ANL_GRPC_VHAL_PB_CC}"
+    "${ANL_GRPC_VHAL_PB_H}"
+    "${ANL_GRPC_VHAL_GRPC_CC}"
+    "${ANL_GRPC_VHAL_GRPC_H}"
+  COMMAND "$<TARGET_FILE:protobuf::protoc>"
+    --proto_path "${CMAKE_CURRENT_SOURCE_DIR}/engine/adapters/grpc_vhal/proto"
+    --cpp_out "${ANL_GRPC_VHAL_GEN_DIR}"
+    --grpc_out "${ANL_GRPC_VHAL_GEN_DIR}"
+    "--plugin=protoc-gen-grpc=$<TARGET_FILE:gRPC::grpc_cpp_plugin>"
+    "${ANL_GRPC_VHAL_PROTO}"
+  DEPENDS
+    "${ANL_GRPC_VHAL_PROTO}"
+    protobuf::protoc
+    gRPC::grpc_cpp_plugin
+  COMMENT "Generating Protobuf and gRPC stubs for automotive_vss_vhal.proto"
+  VERBATIM
+)
+
+add_library(anl_proto_grpc_vhal_gen STATIC
+  "${ANL_GRPC_VHAL_PB_CC}"
+  "${ANL_GRPC_VHAL_GRPC_CC}"
+)
+target_compile_features(anl_proto_grpc_vhal_gen PUBLIC cxx_std_20)
+target_include_directories(anl_proto_grpc_vhal_gen SYSTEM PUBLIC "${ANL_GRPC_VHAL_GEN_DIR}")
+target_link_libraries(anl_proto_grpc_vhal_gen
+  PUBLIC
+    gRPC::grpc++
+    protobuf::libprotobuf
+)
+if(MSVC)
+  target_compile_options(anl_proto_grpc_vhal_gen PRIVATE /EHsc /utf-8 /w)
+else()
+  target_compile_options(anl_proto_grpc_vhal_gen PRIVATE -w)
+endif()
+
+add_library(anl_adapter_grpc_vhal STATIC
+  engine/adapters/grpc_vhal/vhal_property_engine.cpp
+  engine/adapters/grpc_vhal/grpc_vss_adapter.cpp
+  engine/adapters/grpc_vhal/vhal_adapter.cpp
+  engine/adapters/grpc_vhal/register_grpc_vhal_adapters.cpp
+)
+target_compile_features(anl_adapter_grpc_vhal PUBLIC cxx_std_20)
+target_include_directories(anl_adapter_grpc_vhal PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/engine")
+target_link_libraries(anl_adapter_grpc_vhal
+  PUBLIC
+    anl_gateway
+    anl_platform
+  PRIVATE
+    anl_proto_grpc_vhal_gen
+    Threads::Threads
+)
+if(WIN32)
+  target_link_libraries(anl_adapter_grpc_vhal PRIVATE ws2_32)
+endif()
+anl_configure_target(anl_adapter_grpc_vhal)
+
 # ---- 単体実行 CLI: anl_proto_runner ----
 add_executable(anl_proto_runner engine/adapters/proto_runner_main.cpp)
 target_compile_features(anl_proto_runner PRIVATE cxx_std_20)
@@ -420,6 +509,7 @@ target_link_libraries(anl_proto_runner
     anl_gateway
     anl_adapter_can_uds_doip
     anl_adapter_someip_avtp
+    anl_adapter_grpc_vhal
 )
 anl_configure_target(anl_proto_runner)
 
@@ -481,6 +571,12 @@ if(WIN32)
 endif()
 anl_configure_target(anl_adapter_sec_v2c)
 
+target_link_libraries(anl_proto_runner
+  PRIVATE
+    anl_adapter_soa_diag_xcp
+    anl_adapter_sec_v2c
+)
+
 # ---- engine/control (REST/WS 制御サーバー・シナリオ読込・差分比較・E2E ランナー) ----
 add_library(anl_control STATIC
   engine/control/scenario_loader.cpp
@@ -498,6 +594,7 @@ target_link_libraries(anl_control
     anl_adapter_someip_avtp
     anl_adapter_soa_diag_xcp
     anl_adapter_sec_v2c
+    anl_adapter_grpc_vhal
   PRIVATE
     glaze::glaze
     httplib::httplib
@@ -550,6 +647,7 @@ if(ANL_BUILD_TESTS)
   anl_add_test(sovd_mapping_test    L1 tests/unit/sovd_mapping_test.cpp    anl_adapter_soa_diag_xcp)
   anl_add_test(secoc_cmac_test      L1 tests/unit/secoc_cmac_test.cpp      anl_adapter_sec_v2c)
   anl_add_test(pqc_size_test        L1 tests/unit/pqc_size_test.cpp        anl_adapter_sec_v2c)
+  anl_add_test(vhal_property_test   L1 tests/unit/vhal_property_test.cpp   anl_adapter_grpc_vhal)
 
   # L2 結合・契約テスト（doc/ADS.md 7 章 ARC-MAP-001 準拠）
   anl_add_test(clock_diag_test        L2 tests/integration/clock_diag_test.cpp        anl_core)
@@ -591,6 +689,8 @@ if(ANL_BUILD_TESTS)
     anl_adapter_sec_v2c)
   anl_add_test(vss_mqtt_test           L2 tests/integration/vss_mqtt_test.cpp
     anl_adapter_sec_v2c)
+  anl_add_test(grpc_vhal_test          L2 tests/integration/grpc_vhal_test.cpp
+    anl_adapter_grpc_vhal)
 
   # L3 ヘッドレス E2E テスト（doc/ADS.md 7 章 ARC-MAP-001 準拠）
   anl_add_test(headless_scenarios_test L3 tests/e2e/headless_scenarios_test.cpp anl_control)

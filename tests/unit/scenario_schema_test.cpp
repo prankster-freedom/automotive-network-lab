@@ -14,15 +14,17 @@ TEST(ScenarioSchemaTest, LoadsBundledMinimalE2EScenarios) {
   const auto list =
       anl::control::LoadScenariosFromDirectory(SourcePath("scenarios/topologies"), &errors);
   EXPECT_TRUE(errors.empty()) << (errors.empty() ? "" : errors.front());
-  ASSERT_GE(list.size(), 7U);
+  ASSERT_GE(list.size(), 9U);
 
   bool has_can_zcu = false;
   bool has_doip_uds = false;
   bool has_a2 = false;
   bool has_b1 = false;
   bool has_b2 = false;
+  bool has_b2_vhal = false;
   bool has_c1 = false;
   bool has_c2 = false;
+  bool has_c2_grpc = false;
   for (const auto& s : list) {
     std::vector<std::string> verrs;
     EXPECT_TRUE(anl::control::ValidateScenario(s, verrs));
@@ -31,16 +33,20 @@ TEST(ScenarioSchemaTest, LoadsBundledMinimalE2EScenarios) {
     if (s.scenario_id == "a2_ctrl_xcp_can_contention") has_a2 = true;
     if (s.scenario_id == "b1_adasis_someip_dds_zenoh") has_b1 = true;
     if (s.scenario_id == "b2_qnx_meter_vs_hv_aaos_ivi") has_b2 = true;
+    if (s.scenario_id == "b2_canfd_vhal_grpc_aaos") has_b2_vhal = true;
     if (s.scenario_id == "c1_h3_vs_tcp_sovd_pqc_diag") has_c1 = true;
     if (s.scenario_id == "c2_vss_uprotocol_mqtt_v2c") has_c2 = true;
+    if (s.scenario_id == "c2_vss_grpc_mqtt_v2c") has_c2_grpc = true;
   }
   EXPECT_TRUE(has_can_zcu);
   EXPECT_TRUE(has_doip_uds);
   EXPECT_TRUE(has_a2);
   EXPECT_TRUE(has_b1);
   EXPECT_TRUE(has_b2);
+  EXPECT_TRUE(has_b2_vhal);
   EXPECT_TRUE(has_c1);
   EXPECT_TRUE(has_c2);
+  EXPECT_TRUE(has_c2_grpc);
 }
 
 TEST(ScenarioSchemaTest, RejectsInvalidReferencesAndBoundaryValues) {

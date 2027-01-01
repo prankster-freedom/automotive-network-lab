@@ -1,0 +1,10 @@
+# AAOS Vehicle HAL 単体設定例（FR-003）
+node_id: remote_vhal_host
+protocol_id: vhal
+transport_mode: remote_grpc
+scenario_mode: normal
+requested_sample_rate_hz: 100.0
+event_count: 20
+large_payload_bytes: 8192
+local_ip: 127.0.0.1
+profile_name: AaosVhalCarService

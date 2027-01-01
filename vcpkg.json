@@ -52,6 +52,13 @@
         "nghttp3",
         "paho-mqttpp3"
       ]
+    },
+    "grpc-vhal": {
+      "description": "gRPC (Kuksa/VSS) および AAOS Remote VHAL 評価用依存",
+      "dependencies": [
+        "grpc",
+        "protobuf"
+      ]
     }
   }
 }

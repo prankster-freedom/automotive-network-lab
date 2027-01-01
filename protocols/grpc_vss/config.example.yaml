@@ -1,0 +1,12 @@
+# COVESA VSS / gRPC Databroker 単体設定例（FR-003）
+node_id: vss_grpc_databroker
+protocol_id: grpc_vss
+transport_mode: server_stream
+scenario_mode: normal
+vss_path: Vehicle.Speed
+period_us: 10000
+message_count: 12
+payload_bytes: 128
+deadline_ms: 2000
+local_ip: 127.0.0.1
+profile_name: NativeBaseline
