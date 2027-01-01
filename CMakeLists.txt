@@ -16,6 +16,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 
 option(ANL_BUILD_TESTS "Build L1/L2 test suites" ON)
+option(ANL_ENABLE_ETW "Enable Windows ETW TraceLogging profiling provider" OFF)
 
 # コンパイラフラグ（if(MSVC)）と OS API 定義（if(WIN32)）を厳格分離する（ARC-BUILD-002）。
 # clang-cl では WIN32 / MSVC / CMAKE_CXX_COMPILER_ID==Clang が同時に真となり、
@@ -373,12 +374,16 @@ anl_configure_target(anl_platform)
 # ---- engine/profiling ----
 # glaze 9.1.0 は cxx_std_23 を要求するため、公開ヘッダに glaze を露出させず PRIVATE リンクとする。
 add_library(anl_profiling STATIC
+  engine/profiling/etw_provider.cpp
   engine/profiling/metrics_aggregator.cpp
   engine/profiling/summary_exporter.cpp
   engine/profiling/perfetto_exporter.cpp
 )
 target_compile_features(anl_profiling PUBLIC cxx_std_20)
 target_include_directories(anl_profiling PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/engine")
+if(ANL_ENABLE_ETW AND WIN32)
+  target_compile_definitions(anl_profiling PRIVATE ANL_ENABLE_ETW=1)
+endif()
 target_link_libraries(anl_profiling
   PUBLIC
     anl_core

@@ -827,6 +827,7 @@ E2ERunResult E2EScenarioRunner::RunBatch(const ScenarioDefinition& scenario,
   anl::profiling::MetricsAggregator agg(std::max<std::size_t>(4096, traces.size() * 2),
                                         result.run_id, scenario.scenario_id, scenario.profile_name);
   agg.SetClockDiagnostics(diag);
+  agg.SetDeadlineUs(scenario.thresholds.max_p99_us);
   for (const auto& ts : traces) {
     (void)agg.Record(ts);
   }
@@ -931,6 +932,7 @@ void ActiveRunSession::WorkerLoop(TelemetryCallback on_telemetry) {
   anl::profiling::MetricsAggregator agg(16384, run_id_, scenario_.scenario_id,
                                         scenario_.profile_name);
   agg.SetClockDiagnostics(diag);
+  agg.SetDeadlineUs(scenario_.thresholds.max_p99_us);
 
   anl::platform::PlatformPipeline pipeline(BuildProfileConfig(scenario_));
   std::mt19937_64 rng(scenario_.traffic.seed);

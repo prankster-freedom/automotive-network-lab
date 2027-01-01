@@ -25,7 +25,27 @@
         "working_set_bytes",
         "total_latency",
         "segment_latency"
-      ]
+      ],
+      "properties": {
+        "warmup_skipped_count": { "type": "integer", "minimum": 0 },
+        "non_monotonic_count": { "type": "integer", "minimum": 0 },
+        "deadline_us": { "type": "number", "minimum": 0 },
+        "deadline_miss_count": { "type": "integer", "minimum": 0 },
+        "deadline_miss_rate": { "type": "number", "minimum": 0, "maximum": 1 },
+        "latency_histogram": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["upper_bound_us", "count", "cumulative_pct", "ccdf_pct"],
+            "properties": {
+              "upper_bound_us": { "type": "number", "minimum": 0 },
+              "count": { "type": "integer", "minimum": 0 },
+              "cumulative_pct": { "type": "number", "minimum": 0, "maximum": 100 },
+              "ccdf_pct": { "type": "number", "minimum": 0, "maximum": 100 }
+            }
+          }
+        }
+      }
     },
     "impairment": {
       "type": "object",

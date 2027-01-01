@@ -12,14 +12,23 @@ struct JsonLatencyStats {
   uint64_t count = 0;
   double min_us = 0.0;
   double p50_us = 0.0;
+  double p90_us = 0.0;
   double p95_us = 0.0;
   double p99_us = 0.0;
   double p999_us = 0.0;
+  double p9999_us = 0.0;
   double max_us = 0.0;
   double mean_us = 0.0;
   double stddev_us = 0.0;
   double iqr_us = 0.0;
   double rfc3550_jitter_us = 0.0;
+};
+
+struct JsonHistogramBucket {
+  double upper_bound_us = 0.0;
+  uint64_t count = 0;
+  double cumulative_pct = 0.0;
+  double ccdf_pct = 0.0;
 };
 
 struct JsonClockDiag {
@@ -42,6 +51,11 @@ struct JsonSummaryDto {
   uint64_t sample_count = 0;
   uint64_t dropped_count = 0;
   uint64_t ring_dropped_count = 0;
+  uint64_t warmup_skipped_count = 0;
+  uint64_t non_monotonic_count = 0;
+  double deadline_us = 0.0;
+  uint64_t deadline_miss_count = 0;
+  double deadline_miss_rate = 0.0;
   double duration_sec = 0.0;
   double messages_per_sec = 0.0;
   double effective_payload_mbps = 0.0;
@@ -51,6 +65,7 @@ struct JsonSummaryDto {
   uint64_t working_set_bytes = 0;
   JsonLatencyStats total_latency;
   std::array<JsonLatencyStats, 5> segment_latency;
+  std::vector<JsonHistogramBucket> latency_histogram;
   JsonClockDiag clock_diag;
 };
 
@@ -78,6 +93,7 @@ namespace {
 
 using detail::JsonClockDiag;
 using detail::JsonDiffDto;
+using detail::JsonHistogramBucket;
 using detail::JsonLatencyStats;
 using detail::JsonSummaryDto;
 
@@ -105,13 +121,13 @@ LatencyDeltaUs DiffLatency(const anl::profiling::LatencyStatsUs& b,
 }
 
 anl::profiling::LatencyStatsUs FromJsonStats(const JsonLatencyStats& j) {
-  return {j.count,  j.min_us,  j.p50_us,    j.p95_us, j.p99_us,           j.p999_us,
-          j.max_us, j.mean_us, j.stddev_us, j.iqr_us, j.rfc3550_jitter_us};
+  return {j.count,    j.min_us, j.p50_us,  j.p90_us,    j.p95_us, j.p99_us,           j.p999_us,
+          j.p9999_us, j.max_us, j.mean_us, j.stddev_us, j.iqr_us, j.rfc3550_jitter_us};
 }
 
 JsonLatencyStats ToJsonStats(const anl::profiling::LatencyStatsUs& s) {
-  return {s.count,  s.min_us,  s.p50_us,    s.p95_us, s.p99_us,           s.p999_us,
-          s.max_us, s.mean_us, s.stddev_us, s.iqr_us, s.rfc3550_jitter_us};
+  return {s.count,    s.min_us, s.p50_us,  s.p90_us,    s.p95_us, s.p99_us,           s.p999_us,
+          s.p9999_us, s.max_us, s.mean_us, s.stddev_us, s.iqr_us, s.rfc3550_jitter_us};
 }
 
 JsonSummaryDto ToJsonSummary(const anl::profiling::MetricsSnapshot& snap) {
@@ -122,6 +138,11 @@ JsonSummaryDto ToJsonSummary(const anl::profiling::MetricsSnapshot& snap) {
   d.sample_count = snap.sample_count;
   d.dropped_count = snap.dropped_count;
   d.ring_dropped_count = snap.ring_dropped_count;
+  d.warmup_skipped_count = snap.warmup_skipped_count;
+  d.non_monotonic_count = snap.non_monotonic_count;
+  d.deadline_us = snap.deadline_us;
+  d.deadline_miss_count = snap.deadline_miss_count;
+  d.deadline_miss_rate = snap.deadline_miss_rate;
   d.duration_sec = snap.duration_sec;
   d.messages_per_sec = snap.messages_per_sec;
   d.effective_payload_mbps = snap.effective_payload_mbps;
@@ -132,6 +153,11 @@ JsonSummaryDto ToJsonSummary(const anl::profiling::MetricsSnapshot& snap) {
   d.total_latency = ToJsonStats(snap.total_latency);
   for (std::size_t i = 0; i < 5; ++i) {
     d.segment_latency[i] = ToJsonStats(snap.segment_latency[i]);
+  }
+  d.latency_histogram.reserve(snap.latency_histogram.size());
+  for (const auto& b : snap.latency_histogram) {
+    d.latency_histogram.push_back(
+        JsonHistogramBucket{b.upper_bound_us, b.count, b.cumulative_pct, b.ccdf_pct});
   }
   d.clock_diag = {snap.clock_diag.platform_name,
                   snap.clock_diag.clock_frequency_hz,
@@ -192,6 +218,11 @@ bool ParseSummaryJson(std::string_view json_text, anl::profiling::MetricsSnapsho
   out_snap.sample_count = dto.sample_count;
   out_snap.dropped_count = dto.dropped_count;
   out_snap.ring_dropped_count = dto.ring_dropped_count;
+  out_snap.warmup_skipped_count = dto.warmup_skipped_count;
+  out_snap.non_monotonic_count = dto.non_monotonic_count;
+  out_snap.deadline_us = dto.deadline_us;
+  out_snap.deadline_miss_count = dto.deadline_miss_count;
+  out_snap.deadline_miss_rate = dto.deadline_miss_rate;
   out_snap.duration_sec = dto.duration_sec;
   out_snap.messages_per_sec = dto.messages_per_sec;
   out_snap.effective_payload_mbps = dto.effective_payload_mbps;
@@ -202,6 +233,12 @@ bool ParseSummaryJson(std::string_view json_text, anl::profiling::MetricsSnapsho
   out_snap.total_latency = FromJsonStats(dto.total_latency);
   for (std::size_t i = 0; i < 5; ++i) {
     out_snap.segment_latency[i] = FromJsonStats(dto.segment_latency[i]);
+  }
+  out_snap.latency_histogram.clear();
+  out_snap.latency_histogram.reserve(dto.latency_histogram.size());
+  for (const auto& b : dto.latency_histogram) {
+    out_snap.latency_histogram.push_back(anl::profiling::LatencyHistogramBucket{
+        b.upper_bound_us, b.count, b.cumulative_pct, b.ccdf_pct});
   }
   out_snap.clock_diag = {dto.clock_diag.platform_name,
                          dto.clock_diag.clock_frequency_hz,

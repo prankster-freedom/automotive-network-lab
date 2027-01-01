@@ -84,15 +84,44 @@ void EmitBoundaryEvent(const anl::core::TraceTimestamps& ts) {
                                        ts.t2_hal_ingress_ns,   ts.t3_ipc_ready_ns,
                                        ts.t4_ipc_delivered_ns, ts.t5_app_callback_ns};
   const uint32_t clock_id = PerfettoTeGetTimestamp().clock_id;
+
+  const PerfettoTeTimestamp total_begin{clock_id, pts[0]};
+  const PerfettoTeTimestamp total_end{clock_id, (pts[5] >= pts[0]) ? pts[5] : pts[0]};
+  PERFETTO_TE(anl_cat, PERFETTO_TE_SLICE_BEGIN("E2E_total"), PERFETTO_TE_TIMESTAMP(total_begin),
+              PERFETTO_TE_CORRELATION_ID(ts.trace_id),
+              PERFETTO_TE_ARG_UINT64("msg_seq_id", ts.msg_seq_id),
+              PERFETTO_TE_ARG_UINT64("signal_id", ts.signal_id),
+              PERFETTO_TE_ARG_UINT64("payload_bytes", ts.payload_bytes),
+              PERFETTO_TE_ARG_UINT64("wire_bytes", ts.wire_bytes),
+              PERFETTO_TE_ARG_UINT64("sim_accumulated_delay_ns", ts.sim_accumulated_delay_ns));
+
   for (std::size_t i = 0; i < 5; ++i) {
-    const PerfettoTeTimestamp begin_ts{clock_id, pts[i]};
-    const PerfettoTeTimestamp end_ts{clock_id, pts[i + 1]};
+    const uint64_t seg_begin_ns = pts[i];
+    const uint64_t seg_end_ns = (pts[i + 1] >= pts[i]) ? pts[i + 1] : pts[i];
+    const PerfettoTeTimestamp begin_ts{clock_id, seg_begin_ns};
+    const PerfettoTeTimestamp end_ts{clock_id, seg_end_ns};
     PERFETTO_TE(anl_cat, PERFETTO_TE_SLICE_BEGIN(kStageNames[i]), PERFETTO_TE_TIMESTAMP(begin_ts),
                 PERFETTO_TE_CORRELATION_ID(ts.trace_id),
                 PERFETTO_TE_ARG_UINT64("msg_seq_id", ts.msg_seq_id),
-                PERFETTO_TE_ARG_UINT64("signal_id", ts.signal_id));
+                PERFETTO_TE_ARG_UINT64("signal_id", ts.signal_id),
+                PERFETTO_TE_ARG_UINT64("payload_bytes", ts.payload_bytes),
+                PERFETTO_TE_ARG_UINT64("wire_bytes", ts.wire_bytes));
     PERFETTO_TE(anl_cat, PERFETTO_TE_SLICE_END(), PERFETTO_TE_TIMESTAMP(end_ts));
   }
+
+  PERFETTO_TE(anl_cat, PERFETTO_TE_SLICE_END(), PERFETTO_TE_TIMESTAMP(total_end));
+}
+
+void EmitDroppedEvent(const anl::core::TraceTimestamps& ts) {
+  const uint32_t clock_id = PerfettoTeGetTimestamp().clock_id;
+  const uint64_t drop_ns = (ts.t5_app_callback_ns != 0) ? ts.t5_app_callback_ns : ts.t0_proto_tx_ns;
+  const PerfettoTeTimestamp drop_ts{clock_id, drop_ns};
+  PERFETTO_TE(anl_cat, PERFETTO_TE_INSTANT("packet_dropped"), PERFETTO_TE_TIMESTAMP(drop_ts),
+              PERFETTO_TE_CORRELATION_ID(ts.trace_id),
+              PERFETTO_TE_ARG_UINT64("msg_seq_id", ts.msg_seq_id),
+              PERFETTO_TE_ARG_UINT64("signal_id", ts.signal_id),
+              PERFETTO_TE_ARG_UINT64("payload_bytes", ts.payload_bytes),
+              PERFETTO_TE_ARG_UINT64("wire_bytes", ts.wire_bytes));
 }
 
 void OnReadTraceChunk(PerfettoTracingSessionImpl* /*session*/, const void* trace_data,
@@ -124,7 +153,9 @@ bool PerfettoTraceExporter::ExportEvents(std::span<const anl::core::TraceTimesta
   PerfettoTracingSessionStartBlocking(session);
 
   for (const auto& ts : events) {
-    if (!ts.dropped) {
+    if (ts.dropped) {
+      EmitDroppedEvent(ts);
+    } else {
       EmitBoundaryEvent(ts);
     }
   }
