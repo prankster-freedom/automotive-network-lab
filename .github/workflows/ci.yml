@@ -3,14 +3,69 @@ name: CI
 on:
   pull_request:
     branches: [main, canary]
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: Detect Code Changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.detect.outputs.code }}
+    steps:
+      - name: リポジトリをチェックアウト
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: テスト対象ファイルの変更有無を判定
+        id: detect
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" != "pull_request" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            echo "pull_request 以外の起動のため全検証を実行します。"
+            exit 0
+          fi
+          CODE_CHANGED="$(node -e '
+            const { execFileSync } = require("node:child_process");
+            const files = execFileSync("git", ["diff", "--name-only", "HEAD^1", "HEAD"], { encoding: "utf8" })
+              .split(/\r?\n/)
+              .map((s) => s.trim())
+              .filter(Boolean);
+            if (files.length === 0) {
+              console.log("true");
+              process.exit(0);
+            }
+            const docExact = new Set(["README.md", "release-notes.md", "AGENTS.md", "AGENTS.repo.md", "CLAUDE.md"]);
+            function stripVersion(raw) {
+              const obj = JSON.parse(raw);
+              delete obj.version;
+              delete obj["version-semver"];
+              return JSON.stringify(obj);
+            }
+            for (const f of files) {
+              if (docExact.has(f)) continue;
+              if (f.startsWith("doc/") && f.endsWith(".md")) continue;
+              if (f.startsWith(".claude/") && f.endsWith(".md")) continue;
+              if (f === "vcpkg.json") {
+                const prev = execFileSync("git", ["show", "HEAD^1:vcpkg.json"], { encoding: "utf8" });
+                const curr = execFileSync("git", ["show", "HEAD:vcpkg.json"], { encoding: "utf8" });
+                if (stripVersion(prev) === stripVersion(curr)) continue;
+              }
+              console.log("true");
+              process.exit(0);
+            }
+            console.log("false");
+          ')"
+          echo "code=${CODE_CHANGED}" >> "$GITHUB_OUTPUT"
+          echo "code=${CODE_CHANGED}"
+
   l0-static:
     name: L0 Static (skill-lint / audit / clang-format)
     runs-on: ubuntu-latest
@@ -41,6 +96,8 @@ jobs:
 
   windows-clang-cl:
     name: Windows clang-cl Build & L1/L2/L3 Tests
+    needs: [changes]
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: windows-latest
     timeout-minutes: 150
     env:
@@ -205,6 +262,8 @@ jobs:
 
   ui-tests:
     name: UI TypeScript Build, Vitest & Playwright L3
+    needs: [changes]
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

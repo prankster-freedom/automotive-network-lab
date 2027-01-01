@@ -217,6 +217,7 @@ jobs:
           Copy-Item -Recurse "scenarios" "$stage\scenarios"
           Copy-Item -Recurse "protocols" "$stage\protocols"
           Copy-Item "README.md" "$stage\README.md"
+          if (Test-Path "release-notes.md") { Copy-Item "release-notes.md" "$stage\release-notes.md" }
 
           if (Test-Path $env:FILE) { Remove-Item -Force $env:FILE }
           Compress-Archive -Path "$stage\*" -DestinationPath $env:FILE -CompressionLevel Optimal
@@ -250,10 +251,7 @@ jobs:
           FILE: ${{ steps.v.outputs.file }}
         run: |
           TAG="${UNIT}-canary-v${VERSION}"
-          printf '%s\n' \
-            "コミット ${SHA} から作った検証用のプレリリース（${LABEL}）です。" \
-            "新しい Canary が公開されると古いプレリリースは自動で削除されます。普段の利用には正式版をお使いください。" \
-            > "$RUNNER_TEMP/body.md"
+          node tools/release-body.cjs "$VERSION" "$TAG" "${GITHUB_REPOSITORY}" "$RUNNER_TEMP/body.md" --canary "$LABEL" "$SHA"
           gh release create "$TAG" "$FILE" --target "$SHA" --prerelease --latest=false \
             --title "${UNIT} Canary ${LABEL}" --notes-file "$RUNNER_TEMP/body.md"
           for old_tag in $(gh release list --limit 30 --json tagName,isPrerelease | jq -r --arg u "${UNIT}-canary" '.[] | select(.isPrerelease and (.tagName == $u or (.tagName | startswith($u + "-v")))) | .tagName'); do

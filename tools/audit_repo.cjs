@@ -245,6 +245,7 @@ function auditLicenseHygiene() {
 function auditMarkdownLinks() {
   const mdFiles = [
     path.join(ROOT, 'README.md'),
+    path.join(ROOT, 'release-notes.md'),
     path.join(ROOT, 'AGENTS.repo.md'),
     ...walkFiles(path.join(ROOT, 'doc'), (f) => f.endsWith('.md')),
     ...walkFiles(path.join(ROOT, 'protocols'), (f) => f.endsWith('.md')),
