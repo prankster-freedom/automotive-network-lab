@@ -11,9 +11,11 @@ CMakeUserPresets.json
 .cache/
 compile_commands.json
 
-# 生成トレース・キャプチャ
+# 生成トレース・キャプチャ（samples/profiling 配下の公式サンプルは除外）
 *.pftrace
 *.pcapng
+!samples/profiling/**/*.pftrace
+!samples/profiling/**/*.pcapng
 
 # Node.js / UI
 node_modules/
