@@ -1,0 +1,198 @@
+{
+   "run_id": "canfd_zcu_1722_someip-1798848017378",
+   "scenario_id": "canfd_zcu_1722_someip",
+   "profile_name": "NativeBaseline",
+   "sample_count": 34,
+   "dropped_count": 0,
+   "ring_dropped_count": 0,
+   "warmup_skipped_count": 0,
+   "non_monotonic_count": 0,
+   "deadline_us": 250000,
+   "deadline_miss_count": 0,
+   "deadline_miss_rate": 0,
+   "duration_sec": 0.1394351,
+   "messages_per_sec": 243.84104145943166,
+   "effective_payload_mbps": 0.007343918425131118,
+   "header_overhead_ratio": 0.2,
+   "loss_rate": 0,
+   "cpu_percent": 0,
+   "working_set_bytes": 18944000,
+   "total_latency": {
+      "count": 34,
+      "min_us": 221.055,
+      "p50_us": 15007.742,
+      "p90_us": 29016.062,
+      "p95_us": 30015.486,
+      "p99_us": 32014.334,
+      "p999_us": 32014.334,
+      "p9999_us": 32014.334,
+      "max_us": 32014.334,
+      "mean_us": 15552.23805882353,
+      "stddev_us": 9724.936521960586,
+      "iqr_us": 17002.496,
+      "rfc3550_jitter_us": 807.1405908965621
+   },
+   "segment_latency": [
+      {
+         "count": 34,
+         "min_us": 150.015,
+         "p50_us": 15007.742,
+         "p90_us": 29016.062,
+         "p95_us": 30015.486,
+         "p99_us": 32014.334,
+         "p999_us": 32014.334,
+         "p9999_us": 32014.334,
+         "max_us": 32014.334,
+         "mean_us": 15546.011235294118,
+         "stddev_us": 9734.624757489644,
+         "iqr_us": 17002.496,
+         "rfc3550_jitter_us": 811.0275908965622
+      },
+      {
+         "count": 34,
+         "min_us": 0,
+         "p50_us": 0,
+         "p90_us": 0,
+         "p95_us": 0,
+         "p99_us": 0,
+         "p999_us": 0,
+         "p9999_us": 0,
+         "max_us": 0,
+         "mean_us": 0,
+         "stddev_us": 0,
+         "iqr_us": 0,
+         "rfc3550_jitter_us": 0
+      },
+      {
+         "count": 34,
+         "min_us": 0,
+         "p50_us": 0,
+         "p90_us": 0,
+         "p95_us": 0,
+         "p99_us": 0,
+         "p999_us": 0,
+         "p9999_us": 0,
+         "max_us": 0,
+         "mean_us": 0,
+         "stddev_us": 0,
+         "iqr_us": 0,
+         "rfc3550_jitter_us": 0
+      },
+      {
+         "count": 34,
+         "min_us": 0,
+         "p50_us": 0,
+         "p90_us": 0,
+         "p95_us": 0,
+         "p99_us": 140.926,
+         "p999_us": 140.926,
+         "p9999_us": 140.926,
+         "max_us": 140.926,
+         "mean_us": 6.231470588235294,
+         "stddev_us": 26.326075836611448,
+         "iqr_us": 0,
+         "rfc3550_jitter_us": 12.613000000000001
+      },
+      {
+         "count": 34,
+         "min_us": 0,
+         "p50_us": 0,
+         "p90_us": 0,
+         "p95_us": 0,
+         "p99_us": 0,
+         "p999_us": 0,
+         "p9999_us": 0,
+         "max_us": 0,
+         "mean_us": 0,
+         "stddev_us": 0,
+         "iqr_us": 0,
+         "rfc3550_jitter_us": 0
+      }
+   ],
+   "latency_histogram": [
+      {
+         "upper_bound_us": 334.63447921190993,
+         "count": 1,
+         "cumulative_pct": 2.941176470588235,
+         "ccdf_pct": 97.05882352941177
+      },
+      {
+         "upper_bound_us": 506.571824556903,
+         "count": 0,
+         "cumulative_pct": 2.941176470588235,
+         "ccdf_pct": 97.05882352941177
+      },
+      {
+         "upper_bound_us": 766.8516825859007,
+         "count": 1,
+         "cumulative_pct": 5.88235294117647,
+         "ccdf_pct": 94.11764705882354
+      },
+      {
+         "upper_bound_us": 1160.865003890026,
+         "count": 1,
+         "cumulative_pct": 8.823529411764707,
+         "ccdf_pct": 91.17647058823529
+      },
+      {
+         "upper_bound_us": 1757.324901097332,
+         "count": 0,
+         "cumulative_pct": 8.823529411764707,
+         "ccdf_pct": 91.17647058823529
+      },
+      {
+         "upper_bound_us": 2660.249725565252,
+         "count": 1,
+         "cumulative_pct": 11.76470588235294,
+         "ccdf_pct": 88.23529411764706
+      },
+      {
+         "upper_bound_us": 4027.103125865304,
+         "count": 2,
+         "cumulative_pct": 17.647058823529413,
+         "ccdf_pct": 82.35294117647058
+      },
+      {
+         "upper_bound_us": 6096.254584861641,
+         "count": 2,
+         "cumulative_pct": 23.52941176470588,
+         "ccdf_pct": 76.47058823529412
+      },
+      {
+         "upper_bound_us": 9228.549357166288,
+         "count": 3,
+         "cumulative_pct": 32.35294117647059,
+         "ccdf_pct": 67.64705882352942
+      },
+      {
+         "upper_bound_us": 13970.237307533183,
+         "count": 4,
+         "cumulative_pct": 44.11764705882353,
+         "ccdf_pct": 55.88235294117647
+      },
+      {
+         "upper_bound_us": 21148.234990717967,
+         "count": 8,
+         "cumulative_pct": 67.64705882352942,
+         "ccdf_pct": 32.35294117647058
+      },
+      {
+         "upper_bound_us": 32014.334,
+         "count": 11,
+         "cumulative_pct": 100,
+         "ccdf_pct": 0
+      }
+   ],
+   "clock_diag": {
+      "platform_name": "Windows",
+      "clock_frequency_hz": 10000000,
+      "median_call_cost_ns": 0,
+      "p99_call_cost_ns": 100,
+      "uncertainty_tick_ns": 100,
+      "likely_tsc_backed": true,
+      "timer_period_1ms_applied": false,
+      "power_throttling_disabled": false,
+      "high_res_waitable_timer_available": true,
+      "note": "QPC + WaitableTimerExW + spin hybrid"
+   }
+}
