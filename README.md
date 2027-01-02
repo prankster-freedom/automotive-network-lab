@@ -64,6 +64,7 @@ ctest --preset linux-clang-release -L L3 --output-on-failure
 - Tier 2 単体リファレンス: [`protocols/dds_zenoh/README.md`](protocols/dds_zenoh/README.md) / [`protocols/sovd_xcp/README.md`](protocols/sovd_xcp/README.md)
 - Tier 3 単体リファレンス: [`protocols/secoc_pqc/README.md`](protocols/secoc_pqc/README.md) / [`protocols/vss_mqtt_uprotocol/README.md`](protocols/vss_mqtt_uprotocol/README.md)
 - gRPC / AAOS vHAL リファレンス: [`protocols/grpc_vss/README.md`](protocols/grpc_vss/README.md) / [`protocols/vhal/README.md`](protocols/vhal/README.md)
+- プロファイリング実測サンプル集（Lucivo 対応レポート・グラフ）: [`samples/profiling/README.md`](samples/profiling/README.md)
 - リポジトリ固有規約: [`AGENTS.repo.md`](AGENTS.repo.md)
 - 調査統合レポート: [`web-investigation/phase3-synthesis.md`](web-investigation/phase3-synthesis.md)
 
