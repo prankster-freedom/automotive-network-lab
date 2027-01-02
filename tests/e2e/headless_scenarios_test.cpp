@@ -62,8 +62,8 @@ TEST(HeadlessE2ETest, CanFdZcu1722SomeipAndAblationComparison) {
   EXPECT_GE(full_res.snapshot.sample_count, 32U);
   EXPECT_GT(full_res.snapshot.total_latency.p50_us, 0.0);
 
-  // 4 アーティファクト実存在と pcapng 読戻し検証
-  ASSERT_EQ(full_res.artifacts.size(), 4U);
+  // 7 アーティファクト実存在と pcapng 読戻し検証
+  ASSERT_EQ(full_res.artifacts.size(), 7U);
   for (const auto& a : full_res.artifacts) {
     EXPECT_TRUE(a.exists) << a.name;
     EXPECT_GT(a.size_bytes, 0U) << a.name;
@@ -111,7 +111,7 @@ TEST(HeadlessE2ETest, DoipToUdsDocanEndToEnd) {
   EXPECT_GE(res.snapshot.sample_count, 12U);
   EXPECT_GT(res.snapshot.total_latency.p99_us, 0.0);
 
-  ASSERT_EQ(res.artifacts.size(), 4U);
+  ASSERT_EQ(res.artifacts.size(), 7U);
   for (const auto& a : res.artifacts) {
     EXPECT_TRUE(a.exists) << a.name;
     EXPECT_GT(a.size_bytes, 0U) << a.name;

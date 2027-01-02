@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 516" width="960" height="516" role="img" aria-label="全シナリオ 5 区間遅延寄与率比較">
+<title>全シナリオ 5 区間遅延寄与率（p99 比）横断比較</title>
+<desc>各シナリオの p99 遅延を構成する 5 区間（T1-T0〜T5-T4）の比率スタック比較</desc>
+<rect x="1" y="1" width="958" height="514" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="28" y="36" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="19" font-weight="700" fill="#0f172a">全 9 シナリオ 5 区間遅延寄与率（p99 構成比）</text>
+<text x="28" y="56" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="12" fill="#475569">支配的なボトルネック区間（通信 / 受信バッチ / HAL / IPC / スケジューラ）を横断比較</text>
+<rect x="24" y="72" width="912" height="420" rx="8" fill="#ffffff" stroke="#e2e8f0"/>
+<rect x="40" y="90" width="12" height="12" rx="2" fill="#2563eb"/>
+<text x="58" y="100" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="11" fill="#334155">T1-T0 Transport</text>
+<rect x="216" y="90" width="12" height="12" rx="2" fill="#0891b2"/>
+<text x="234" y="100" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="11" fill="#334155">T2-T1 Ingress</text>
+<rect x="392" y="90" width="12" height="12" rx="2" fill="#0d9488"/>
+<text x="410" y="100" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="11" fill="#334155">T3-T2 HAL/Rate</text>
+<rect x="568" y="90" width="12" height="12" rx="2" fill="#d97706"/>
+<text x="586" y="100" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="11" fill="#334155">T4-T3 IPC</text>
+<rect x="744" y="90" width="12" height="12" rx="2" fill="#7c3aed"/>
+<text x="762" y="100" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="11" fill="#334155">T5-T4 Scheduler</text>
+<text x="40" y="119" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="11" font-weight="600" fill="#475569">シナリオ</text>
+<text x="916" y="119" text-anchor="end" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="11" font-weight="600" fill="#475569">最大寄与区間 / E2E p99</text>
+<text x="44" y="147" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="12" font-weight="600" fill="#0f172a">a2_xcp (A-2)</text>
+<rect x="186" y="132" width="560" height="24" rx="4" fill="#f1f5f9"/>
+<rect x="186.0" y="132" width="254.7" height="24" fill="#2563eb"><title>a2_xcp T1-T0 Transport: 42.04 ms (45.5%)</title></rect>
+<text x="313.4" y="148" text-anchor="middle" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="10.5" font-weight="600" fill="#ffffff">45%</text>
+<rect x="440.7" y="132" width="303.2" height="24" fill="#0891b2"><title>a2_xcp T2-T1 Ingress: 50.04 ms (54.1%)</title></rect>
+<text x="592.3" y="148" text-anchor="middle" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="10.5" font-weight="600" fill="#ffffff">54%</text>
+<rect x="743.9" y="132" width="1.0" height="24" fill="#d97706"><title>a2_xcp T4-T3 IPC: 12.0 µs (0.0%)</title></rect>
+<rect x="744.0" y="132" width="2.0" height="24" fill="#7c3aed"><title>a2_xcp T5-T4 Scheduler: 328.2 µs (0.4%)</title></rect>
+<text x="916" y="148" text-anchor="end" font-family="Consolas, Menlo, monospace" font-size="10.5" fill="#1e293b">T2-T1 (54%) / 92.08 ms</text>
+<text x="44" y="185" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="12" font-weight="600" fill="#0f172a">b1_adasis (B-1)</text>
+<rect x="186" y="170" width="560" height="24" rx="4" fill="#f1f5f9"/>
+<rect x="186.0" y="170" width="528.3" height="24" fill="#2563eb"><title>b1_adasis T1-T0 Transport: 122.3 µs (94.3%)</title></rect>
+<text x="450.1" y="186" text-anchor="middle" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="10.5" font-weight="600" fill="#ffffff">94%</text>
+<rect x="714.3" y="170" width="31.7" height="24" fill="#7c3aed"><title>b1_adasis T5-T4 Scheduler: 7.35 µs (5.7%)</title></rect>
+<text x="916" y="186" text-anchor="end" font-family="Consolas, Menlo, monospace" font-size="10.5" fill="#1e293b">T1-T0 (94%) / 122.3 µs</text>
+<text x="44" y="223" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="12" font-weight="600" fill="#0f172a">b2_qnx_aaos (B-2)</text>
+<rect x="186" y="208" width="560" height="24" rx="4" fill="#f1f5f9"/>
+<rect x="186.0" y="208" width="501.3" height="24" fill="#2563eb"><title>b2_qnx_aaos T1-T0 Transport: 434.4 ms (89.5%)</title></rect>
+<text x="436.6" y="224" text-anchor="middle" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="10.5" font-weight="600" fill="#ffffff">90%</text>
+<rect x="687.3" y="208" width="57.7" height="24" fill="#0891b2"><title>b2_qnx_aaos T2-T1 Ingress: 50.04 ms (10.3%)</title></rect>
+<text x="716.1" y="224" text-anchor="middle" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="10.5" font-weight="600" fill="#ffffff">10%</text>
+<rect x="745.0" y="208" width="1.0" height="24" fill="#d97706"><title>b2_qnx_aaos T4-T3 IPC: 22.0 µs (0.0%)</title></rect>
+<rect x="745.0" y="208" width="1.0" height="24" fill="#7c3aed"><title>b2_qnx_aaos T5-T4 Scheduler: 833.5 µs (0.2%)</title></rect>
+<text x="916" y="224" text-anchor="end" font-family="Consolas, Menlo, monospace" font-size="10.5" fill="#1e293b">T1-T0 (90%) / 484.2 ms</text>
+<text x="44" y="261" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="12" font-weight="600" fill="#0f172a">b2_vhal_grpc (B-2)</text>
+<rect x="186" y="246" width="560" height="24" rx="4" fill="#f1f5f9"/>
+<rect x="186.0" y="246" width="3.9" height="24" fill="#2563eb"><title>b2_vhal_grpc T1-T0 Transport: 351.5 µs (0.7%)</title></rect>
+<rect x="189.9" y="246" width="554.3" height="24" fill="#0891b2"><title>b2_vhal_grpc T2-T1 Ingress: 50.04 ms (99.0%)</title></rect>
+<text x="467.0" y="262" text-anchor="middle" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="10.5" font-weight="600" fill="#ffffff">99%</text>
+<rect x="744.2" y="246" width="1.0" height="24" fill="#d97706"><title>b2_vhal_grpc T4-T3 IPC: 48.2 µs (0.1%)</title></rect>
+<rect x="744.7" y="246" width="1.3" height="24" fill="#7c3aed"><title>b2_vhal_grpc T5-T4 Scheduler: 114.0 µs (0.2%)</title></rect>
+<text x="916" y="262" text-anchor="end" font-family="Consolas, Menlo, monospace" font-size="10.5" fill="#1e293b">T2-T1 (99%) / 50.40 ms</text>
+<text x="44" y="299" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="12" font-weight="600" fill="#0f172a">c1_h3_pqc (C-1)</text>
+<rect x="186" y="284" width="560" height="24" rx="4" fill="#f1f5f9"/>
+<rect x="186.0" y="284" width="222.4" height="24" fill="#2563eb"><title>c1_h3_pqc T1-T0 Transport: 55.80 ms (39.7%)</title></rect>
+<text x="297.2" y="300" text-anchor="middle" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="10.5" font-weight="600" fill="#ffffff">40%</text>
+<rect x="408.4" y="284" width="337.6" height="24" fill="#7c3aed"><title>c1_h3_pqc T5-T4 Scheduler: 84.74 ms (60.3%)</title></rect>
+<text x="577.2" y="300" text-anchor="middle" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="10.5" font-weight="600" fill="#ffffff">60%</text>
+<text x="916" y="300" text-anchor="end" font-family="Consolas, Menlo, monospace" font-size="10.5" fill="#1e293b">T5-T4 (60%) / 140.5 ms</text>
+<text x="44" y="337" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="12" font-weight="600" fill="#0f172a">c2_vss_grpc (C-2)</text>
+<rect x="186" y="322" width="560" height="24" rx="4" fill="#f1f5f9"/>
+<rect x="186.0" y="322" width="560.0" height="24" fill="#2563eb"><title>c2_vss_grpc T1-T0 Transport: 2.71 ms (100.0%)</title></rect>
+<text x="466.0" y="338" text-anchor="middle" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="10.5" font-weight="600" fill="#ffffff">100%</text>
+<text x="916" y="338" text-anchor="end" font-family="Consolas, Menlo, monospace" font-size="10.5" fill="#1e293b">T1-T0 (100%) / 2.71 ms</text>
+<text x="44" y="375" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="12" font-weight="600" fill="#0f172a">c2_vss_mqtt (C-2)</text>
+<rect x="186" y="360" width="560" height="24" rx="4" fill="#f1f5f9"/>
+<rect x="186.0" y="360" width="560.0" height="24" fill="#2563eb"><title>c2_vss_mqtt T1-T0 Transport: 2.46 ms (100.0%)</title></rect>
+<text x="466.0" y="376" text-anchor="middle" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="10.5" font-weight="600" fill="#ffffff">100%</text>
+<text x="916" y="376" text-anchor="end" font-family="Consolas, Menlo, monospace" font-size="10.5" fill="#1e293b">T1-T0 (100%) / 2.46 ms</text>
+<text x="44" y="413" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="12" font-weight="600" fill="#0f172a">canfd_zcu (A-1)</text>
+<rect x="186" y="398" width="560" height="24" rx="4" fill="#f1f5f9"/>
+<rect x="186.0" y="398" width="557.5" height="24" fill="#2563eb"><title>canfd_zcu T1-T0 Transport: 32.01 ms (99.6%)</title></rect>
+<text x="464.8" y="414" text-anchor="middle" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="10.5" font-weight="600" fill="#ffffff">100%</text>
+<rect x="743.5" y="398" width="2.5" height="24" fill="#d97706"><title>canfd_zcu T4-T3 IPC: 140.9 µs (0.4%)</title></rect>
+<text x="916" y="414" text-anchor="end" font-family="Consolas, Menlo, monospace" font-size="10.5" fill="#1e293b">T1-T0 (100%) / 32.01 ms</text>
+<text x="44" y="451" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="12" font-weight="600" fill="#0f172a">doip_uds (C-1)</text>
+<rect x="186" y="436" width="560" height="24" rx="4" fill="#f1f5f9"/>
+<rect x="186.0" y="436" width="560.0" height="24" fill="#2563eb"><title>doip_uds T1-T0 Transport: 55.80 ms (100.0%)</title></rect>
+<text x="466.0" y="452" text-anchor="middle" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="10.5" font-weight="600" fill="#ffffff">100%</text>
+<text x="916" y="452" text-anchor="end" font-family="Consolas, Menlo, monospace" font-size="10.5" fill="#1e293b">T1-T0 (100%) / 55.80 ms</text>
+</svg>

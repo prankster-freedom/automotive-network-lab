@@ -43,7 +43,7 @@ struct E2ERunResult {
   std::vector<RunArtifactInfo> artifacts;
 };
 
-// 出力ディレクトリ内の標準 4 アーティファクト情報を収集する。
+// 出力ディレクトリ内の標準 7 アーティファクト情報を収集する。
 [[nodiscard]] std::vector<RunArtifactInfo> CollectRunArtifacts(const std::string& output_dir);
 
 // 最小 E2E（CAN FD -> ZCU -> 1722/SOME/IP、DoIP -> UDS/DoCAN）を実行するランナー。

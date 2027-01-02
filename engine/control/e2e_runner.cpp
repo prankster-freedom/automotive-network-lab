@@ -28,11 +28,9 @@
 namespace anl::control {
 namespace {
 
-constexpr std::array<const char*, 4> kArtifactFileNames = {
-    "summary.json",
-    "metrics.csv",
-    "capture.pcapng",
-    "trace.pftrace",
+constexpr std::array<const char*, 7> kArtifactFileNames = {
+    "summary.md",  "latency_breakdown.svg", "latency_ccdf.svg", "summary.json",
+    "metrics.csv", "capture.pcapng",        "trace.pftrace",
 };
 
 std::string GenerateDefaultRunId(const std::string& scenario_id) {
@@ -721,12 +719,42 @@ void EnsurePlaceholderPcapIfMissing(const std::string& out_dir) {
   }
 }
 
-void ExportAllArtifacts(const std::string& out_dir, const anl::profiling::MetricsSnapshot& snap,
+anl::profiling::SummaryReportContext BuildReportContext(const ScenarioDefinition& scenario) {
+  anl::profiling::SummaryReportContext ctx;
+  ctx.title = scenario.title;
+  ctx.description = scenario.description;
+  ctx.use_case = scenario.use_case;
+  ctx.topology_kind = scenario.topology_kind;
+  ctx.max_loss_rate_threshold = scenario.thresholds.max_loss_rate;
+  ctx.nodes.reserve(scenario.nodes.size());
+  for (const auto& n : scenario.nodes) {
+    ctx.nodes.push_back(anl::profiling::SummaryReportNode{
+        n.id,
+        n.role,
+        n.protocol_id,
+        n.transport_mode,
+    });
+  }
+  ctx.links.reserve(scenario.links.size());
+  for (const auto& l : scenario.links) {
+    ctx.links.push_back(anl::profiling::SummaryReportLink{
+        l.id,
+        l.source,
+        l.target,
+        l.protocol_id,
+    });
+  }
+  return ctx;
+}
+
+void ExportAllArtifacts(const std::string& out_dir, const ScenarioDefinition& scenario,
+                        const anl::profiling::MetricsSnapshot& snap,
                         const std::vector<anl::core::TraceTimestamps>& traces) {
   namespace fs = std::filesystem;
   fs::create_directories(out_dir);
   (void)anl::profiling::WriteSummaryJsonFile(snap, (fs::path(out_dir) / "summary.json").string());
   (void)anl::profiling::WriteMetricsCsvFile(snap, (fs::path(out_dir) / "metrics.csv").string());
+  (void)anl::profiling::WriteSummaryReportFiles(snap, out_dir, BuildReportContext(scenario));
   (void)anl::profiling::PerfettoTraceExporter::ExportEvents(
       traces, (fs::path(out_dir) / "trace.pftrace").string());
   EnsurePlaceholderPcapIfMissing(out_dir);
@@ -839,7 +867,7 @@ E2ERunResult E2EScenarioRunner::RunBatch(const ScenarioDefinition& scenario,
   result.snapshot = agg.BuildSnapshot();
   result.traces_count = traces.size();
 
-  ExportAllArtifacts(output_dir, result.snapshot, traces);
+  ExportAllArtifacts(output_dir, scenario, result.snapshot, traces);
   result.artifacts = CollectRunArtifacts(output_dir);
 
   if (result.snapshot.total_latency.p99_us > scenario.thresholds.max_p99_us) {
@@ -1049,7 +1077,7 @@ void ActiveRunSession::WorkerLoop(TelemetryCallback on_telemetry) {
 }
 
 void ActiveRunSession::FinalizeArtifactsLocked() {
-  ExportAllArtifacts(output_dir_, latest_snapshot_, all_traces_);
+  ExportAllArtifacts(output_dir_, scenario_, latest_snapshot_, all_traces_);
   final_result_.run_id = run_id_;
   final_result_.scenario_id = scenario_.scenario_id;
   final_result_.status = status_;

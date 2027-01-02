@@ -82,6 +82,11 @@ void ExportResults(const anl::gateway::AdapterNodeConfig& cfg,
   const auto snap = agg.BuildSnapshot();
   (void)anl::profiling::WriteSummaryJsonFile(snap, cfg.output_dir + "/summary.json");
   (void)anl::profiling::WriteMetricsCsvFile(snap, cfg.output_dir + "/metrics.csv");
+  anl::profiling::SummaryReportContext report_ctx;
+  report_ctx.title = cfg.node_id + " 単体プロファイル計測サマリー";
+  report_ctx.description = "単体プロトコル実行 CLI（anl_proto_runner）による計測結果です。";
+  report_ctx.topology_kind = cfg.scenario_mode;
+  (void)anl::profiling::WriteSummaryReportFiles(snap, cfg.output_dir, report_ctx);
   (void)anl::profiling::PerfettoTraceExporter::ExportEvents(traces,
                                                             cfg.output_dir + "/trace.pftrace");
 }

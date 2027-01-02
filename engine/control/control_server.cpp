@@ -164,11 +164,14 @@ void ApplyCorsHeaders(httplib::Response& res) {
 }
 
 bool IsAllowedArtifactFilename(const std::string& name) noexcept {
-  return name == "summary.json" || name == "metrics.csv" || name == "capture.pcapng" ||
+  return name == "summary.md" || name == "latency_breakdown.svg" || name == "latency_ccdf.svg" ||
+         name == "summary.json" || name == "metrics.csv" || name == "capture.pcapng" ||
          name == "trace.pftrace";
 }
 
 std::string ContentTypeForArtifact(const std::string& name) {
+  if (name == "summary.md") return "text/markdown; charset=utf-8";
+  if (name == "latency_breakdown.svg" || name == "latency_ccdf.svg") return "image/svg+xml";
   if (name == "summary.json") return "application/json; charset=utf-8";
   if (name == "metrics.csv") return "text/csv; charset=utf-8";
   return "application/octet-stream";

@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540" role="img" aria-label="区間別遅延内訳と分位点比較">
+<title>A-2 標準ベンチマーク: 制御ループ ＋ XCP on Ethernet 高速 DAQ ... - 区間別遅延内訳と分位点比較</title>
+<desc>5 区間寄与率スタックバーおよび E2E 全体と各区間の p50 / p90 / p99 / max 比較</desc>
+<rect x="1" y="1" width="958" height="538" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="28" y="34" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="18" font-weight="700" fill="#0f172a">区間別遅延内訳と分位点比較</text>
+<text x="28" y="54" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="12" fill="#475569">シナリオ: a2_ctrl_xcp_can_contention / プロファイル: Qnx8IoSockRt / サンプル: 82 件</text>
+<rect x="24" y="70" width="912" height="148" rx="8" fill="#ffffff" stroke="#e2e8f0"/>
+<text x="40" y="94" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="14" font-weight="600" fill="#0f172a">5 区間 遅延寄与率（合計比 100%）</text>
+<rect x="40" y="107" width="12" height="12" rx="2" fill="#2563eb"/>
+<text x="58" y="117" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="11" fill="#334155">T1-T0 Transport</text>
+<rect x="216" y="107" width="12" height="12" rx="2" fill="#0891b2"/>
+<text x="234" y="117" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="11" fill="#334155">T2-T1 Ingress</text>
+<rect x="392" y="107" width="12" height="12" rx="2" fill="#0d9488"/>
+<text x="410" y="117" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="11" fill="#334155">T3-T2 HAL/Rate</text>
+<rect x="568" y="107" width="12" height="12" rx="2" fill="#d97706"/>
+<text x="586" y="117" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="11" fill="#334155">T4-T3 IPC</text>
+<rect x="744" y="107" width="12" height="12" rx="2" fill="#7c3aed"/>
+<text x="762" y="117" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="11" fill="#334155">T5-T4 Scheduler</text>
+<text x="40" y="150.0" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="12" font-weight="600" fill="#1e293b">p50 寄与率</text>
+<rect x="160" y="134.0" width="740" height="24" rx="4" fill="#f1f5f9"/>
+<rect x="160.0" y="134.0" width="225.8" height="24" fill="#2563eb"><title>T1-T0 Transport: 22.04 ms (30.5%)</title></rect>
+<text x="272.9" y="150.0" text-anchor="middle" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="11" font-weight="600" fill="#ffffff">30.5%</text>
+<rect x="385.8" y="134.0" width="512.7" height="24" fill="#0891b2"><title>T2-T1 Ingress: 50.04 ms (69.3%)</title></rect>
+<text x="642.2" y="150.0" text-anchor="middle" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="11" font-weight="600" fill="#ffffff">69.3%</text>
+<rect x="898.6" y="134.0" width="1.0" height="24" fill="#d97706"><title>T4-T3 IPC: 12.0 µs (0.0%)</title></rect>
+<rect x="898.7" y="134.0" width="1.3" height="24" fill="#7c3aed"><title>T5-T4 Scheduler: 128.1 µs (0.2%)</title></rect>
+<text x="40" y="188.0" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="12" font-weight="600" fill="#1e293b">p99 寄与率</text>
+<rect x="160" y="172.0" width="740" height="24" rx="4" fill="#f1f5f9"/>
+<rect x="160.0" y="172.0" width="336.6" height="24" fill="#2563eb"><title>T1-T0 Transport: 42.04 ms (45.5%)</title></rect>
+<text x="328.3" y="188.0" text-anchor="middle" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="11" font-weight="600" fill="#ffffff">45.5%</text>
+<rect x="496.6" y="172.0" width="400.6" height="24" fill="#0891b2"><title>T2-T1 Ingress: 50.04 ms (54.1%)</title></rect>
+<text x="697.0" y="188.0" text-anchor="middle" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="11" font-weight="600" fill="#ffffff">54.1%</text>
+<rect x="897.3" y="172.0" width="1.0" height="24" fill="#d97706"><title>T4-T3 IPC: 12.0 µs (0.0%)</title></rect>
+<rect x="897.4" y="172.0" width="2.6" height="24" fill="#7c3aed"><title>T5-T4 Scheduler: 328.2 µs (0.4%)</title></rect>
+<rect x="24" y="232" width="912" height="286" rx="8" fill="#ffffff" stroke="#e2e8f0"/>
+<text x="40" y="256" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="14" font-weight="600" fill="#0f172a">全体・区間別 分位点（対数軸）</text>
+<rect x="380" y="245" width="10" height="10" rx="2" fill="#2563eb"/>
+<text x="395" y="254" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="11" fill="#334155">p50</text>
+<rect x="432" y="245" width="10" height="10" rx="2" fill="#0891b2"/>
+<text x="447" y="254" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="11" fill="#334155">p90</text>
+<rect x="484" y="245" width="10" height="10" rx="2" fill="#d97706"/>
+<text x="499" y="254" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="11" fill="#334155">p99</text>
+<line x1="538" y1="243" x2="538" y2="257" stroke="#dc2626" stroke-width="2.5"/>
+<text x="545" y="254" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="11" fill="#334155">max</text>
+<text x="40" y="275" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="11" font-weight="600" fill="#475569">区間</text>
+<text x="916" y="275" text-anchor="end" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="11" font-weight="600" fill="#475569">p50 / p99 / max</text>
+<line x1="188.0" y1="282" x2="188.0" y2="486" stroke="#e2e8f0"/>
+<text x="188.0" y="502" text-anchor="middle" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="10" fill="#64748b">10.0 µs</text>
+<line x1="312.0" y1="282" x2="312.0" y2="486" stroke="#e2e8f0"/>
+<text x="312.0" y="502" text-anchor="middle" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="10" fill="#64748b">100.0 µs</text>
+<line x1="436.0" y1="282" x2="436.0" y2="486" stroke="#e2e8f0"/>
+<text x="436.0" y="502" text-anchor="middle" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="10" fill="#64748b">1.00 ms</text>
+<line x1="560.0" y1="282" x2="560.0" y2="486" stroke="#e2e8f0"/>
+<text x="560.0" y="502" text-anchor="middle" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="10" fill="#64748b">10.00 ms</text>
+<line x1="684.0" y1="282" x2="684.0" y2="486" stroke="#e2e8f0"/>
+<text x="684.0" y="502" text-anchor="middle" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="10" fill="#64748b">100.0 ms</text>
+<rect x="36" y="284.0" width="888" height="30" rx="4" fill="#f1f5f9"/>
+<text x="44" y="303.0" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="12" font-weight="700" fill="#0f172a">全体 (T5-T0)</text>
+<rect x="188" y="288.0" width="478.4" height="6" rx="2" fill="#2563eb"/>
+<rect x="188" y="296.0" width="489.3" height="6" rx="2" fill="#0891b2"/>
+<rect x="188" y="304.0" width="491.6" height="6" rx="2" fill="#d97706"/>
+<line x1="679.7" y1="287.0" x2="679.7" y2="311.0" stroke="#dc2626" stroke-width="2.5"/>
+<text x="916" y="303.0" text-anchor="end" font-family="Consolas, Menlo, monospace" font-size="11" fill="#1e293b">72.16 ms / 92.08 ms / 92.27 ms</text>
+<text x="44" y="336.0" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="12" font-weight="500" fill="#0f172a">T1-T0 Transport</text>
+<rect x="188" y="321.0" width="414.5" height="6" rx="2" fill="#2563eb"/>
+<rect x="188" y="329.0" width="444.0" height="6" rx="2" fill="#0891b2"/>
+<rect x="188" y="337.0" width="449.3" height="6" rx="2" fill="#d97706"/>
+<line x1="637.3" y1="320.0" x2="637.3" y2="344.0" stroke="#dc2626" stroke-width="2.5"/>
+<text x="916" y="336.0" text-anchor="end" font-family="Consolas, Menlo, monospace" font-size="11" fill="#1e293b">22.04 ms / 42.04 ms / 42.04 ms</text>
+<text x="44" y="369.0" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="12" font-weight="500" fill="#0f172a">T2-T1 Ingress</text>
+<rect x="188" y="354.0" width="458.7" height="6" rx="2" fill="#2563eb"/>
+<rect x="188" y="362.0" width="458.7" height="6" rx="2" fill="#0891b2"/>
+<rect x="188" y="370.0" width="458.7" height="6" rx="2" fill="#d97706"/>
+<line x1="646.7" y1="353.0" x2="646.7" y2="377.0" stroke="#dc2626" stroke-width="2.5"/>
+<text x="916" y="369.0" text-anchor="end" font-family="Consolas, Menlo, monospace" font-size="11" fill="#1e293b">50.04 ms / 50.04 ms / 50.04 ms</text>
+<text x="44" y="402.0" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="12" font-weight="500" fill="#0f172a">T3-T2 HAL/Rate</text>
+<text x="916" y="402.0" text-anchor="end" font-family="Consolas, Menlo, monospace" font-size="11" fill="#1e293b">0.0 µs / 0.0 µs / 0.0 µs</text>
+<text x="44" y="435.0" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="12" font-weight="500" fill="#0f172a">T4-T3 IPC</text>
+<rect x="188" y="420.0" width="9.9" height="6" rx="2" fill="#2563eb"/>
+<rect x="188" y="428.0" width="9.9" height="6" rx="2" fill="#0891b2"/>
+<rect x="188" y="436.0" width="9.9" height="6" rx="2" fill="#d97706"/>
+<line x1="197.9" y1="419.0" x2="197.9" y2="443.0" stroke="#dc2626" stroke-width="2.5"/>
+<text x="916" y="435.0" text-anchor="end" font-family="Consolas, Menlo, monospace" font-size="11" fill="#1e293b">12.0 µs / 12.0 µs / 12.0 µs</text>
+<text x="44" y="468.0" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="12" font-weight="500" fill="#0f172a">T5-T4 Scheduler</text>
+<rect x="188" y="453.0" width="137.3" height="6" rx="2" fill="#2563eb"/>
+<rect x="188" y="461.0" width="181.9" height="6" rx="2" fill="#0891b2"/>
+<rect x="188" y="469.0" width="188.0" height="6" rx="2" fill="#d97706"/>
+<line x1="376.8" y1="452.0" x2="376.8" y2="476.0" stroke="#dc2626" stroke-width="2.5"/>
+<text x="916" y="468.0" text-anchor="end" font-family="Consolas, Menlo, monospace" font-size="11" fill="#1e293b">128.1 µs / 328.2 µs / 333.1 µs</text>
+</svg>

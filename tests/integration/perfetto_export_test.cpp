@@ -69,14 +69,45 @@ TEST(PerfettoExportTest, ExportsJsonCsvAndPftraceArtifacts) {
   const std::filesystem::path json_path = out_dir / "summary.json";
   const std::filesystem::path csv_path = out_dir / "metrics.csv";
   const std::filesystem::path pf_path = out_dir / "trace.pftrace";
+  const std::filesystem::path md_path = out_dir / "summary.md";
+  const std::filesystem::path brk_svg_path = out_dir / "latency_breakdown.svg";
+  const std::filesystem::path ccdf_svg_path = out_dir / "latency_ccdf.svg";
+
+  anl::profiling::SummaryReportContext report_ctx;
+  report_ctx.title = "A-1 Export 検証レポート";
+  report_ctx.use_case = "A-1";
 
   ASSERT_TRUE(WriteSummaryJsonFile(snap, json_path.string()));
   ASSERT_TRUE(WriteMetricsCsvFile(snap, csv_path.string()));
+  ASSERT_TRUE(anl::profiling::WriteSummaryReportFiles(snap, out_dir.string(), report_ctx));
   ASSERT_TRUE(PerfettoTraceExporter::ExportEvents(events, pf_path.string()));
 
   EXPECT_GT(std::filesystem::file_size(json_path), 100U);
   EXPECT_GT(std::filesystem::file_size(csv_path), 100U);
   EXPECT_GT(std::filesystem::file_size(pf_path), 32U);
+  EXPECT_GT(std::filesystem::file_size(md_path), 300U);
+  EXPECT_GT(std::filesystem::file_size(brk_svg_path), 500U);
+  EXPECT_GT(std::filesystem::file_size(ccdf_svg_path), 500U);
+
+  auto read_all = [](const std::filesystem::path& p) {
+    std::ifstream in(p, std::ios::binary);
+    return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+  };
+  const std::string md_text = read_all(md_path);
+  EXPECT_NE(md_text.find("title:"), std::string::npos);
+  EXPECT_NE(md_text.find("latency_breakdown.svg"), std::string::npos);
+  EXPECT_NE(md_text.find("latency_ccdf.svg"), std::string::npos);
+  EXPECT_EQ(md_text.find('$'), std::string::npos);
+
+  const std::string brk_svg = read_all(brk_svg_path);
+  EXPECT_NE(brk_svg.find("<svg"), std::string::npos);
+  EXPECT_NE(brk_svg.find("</svg>"), std::string::npos);
+  EXPECT_EQ(brk_svg.find("NaN"), std::string::npos);
+
+  const std::string ccdf_svg = read_all(ccdf_svg_path);
+  EXPECT_NE(ccdf_svg.find("<svg"), std::string::npos);
+  EXPECT_NE(ccdf_svg.find("</svg>"), std::string::npos);
+  EXPECT_EQ(ccdf_svg.find("NaN"), std::string::npos);
 
   std::ifstream csv_in(csv_path);
   std::string header;

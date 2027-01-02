@@ -26,6 +26,7 @@ jobs:
         id: detect
         env:
           EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
         run: |
           if [ "$EVENT_NAME" != "pull_request" ]; then
             echo "code=true" >> "$GITHUB_OUTPUT"
@@ -34,7 +35,9 @@ jobs:
           fi
           CODE_CHANGED="$(node -e '
             const { execFileSync } = require("node:child_process");
-            const files = execFileSync("git", ["diff", "--name-only", "HEAD^1", "HEAD"], { encoding: "utf8" })
+            const baseRef = process.env.BASE_REF ? `origin/${process.env.BASE_REF}` : "HEAD^1";
+            const diffRange = process.env.BASE_REF ? [`${baseRef}...HEAD`] : [baseRef, "HEAD"];
+            const files = execFileSync("git", ["diff", "--name-only", ...diffRange], { encoding: "utf8" })
               .split(/\r?\n/)
               .map((s) => s.trim())
               .filter(Boolean);
@@ -54,7 +57,7 @@ jobs:
               if (f.startsWith("doc/") && f.endsWith(".md")) continue;
               if (f.startsWith(".claude/") && f.endsWith(".md")) continue;
               if (f === "vcpkg.json") {
-                const prev = execFileSync("git", ["show", "HEAD^1:vcpkg.json"], { encoding: "utf8" });
+                const prev = execFileSync("git", ["show", `${baseRef}:vcpkg.json`], { encoding: "utf8" });
                 const curr = execFileSync("git", ["show", "HEAD:vcpkg.json"], { encoding: "utf8" });
                 if (stripVersion(prev) === stripVersion(curr)) continue;
               }
@@ -218,6 +221,7 @@ jobs:
           .\build\windows-clang-cl-release\bin\anl_engine.exe run --scenario scenarios/topologies/c1_h3_vs_tcp_sovd_pqc_diag.json --out-dir work/ci_runs/c1_h3_pqc
           .\build\windows-clang-cl-release\bin\anl_engine.exe run --scenario scenarios/topologies/c2_vss_uprotocol_mqtt_v2c.json --out-dir work/ci_runs/c2_vss_mqtt
           .\build\windows-clang-cl-release\bin\anl_engine.exe run --scenario scenarios/topologies/c2_vss_grpc_mqtt_v2c.json --out-dir work/ci_runs/c2_vss_grpc
+          node tools/generate_profiling_reports.cjs --runs-root work/ci_runs
 
       - name: Job Summary へテスト結果と環境情報を出力
         if: always()

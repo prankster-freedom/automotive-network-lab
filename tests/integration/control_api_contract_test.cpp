@@ -133,6 +133,9 @@ TEST(ControlApiContractTest, RestAndWebSocketFullLifecycle) {
   auto art_res = cli.Get("/api/v1/runs/" + run1_id + "/artifacts");
   ASSERT_TRUE(art_res);
   EXPECT_EQ(art_res->status, 200);
+  EXPECT_NE(art_res->body.find("summary.md"), std::string::npos);
+  EXPECT_NE(art_res->body.find("latency_breakdown.svg"), std::string::npos);
+  EXPECT_NE(art_res->body.find("latency_ccdf.svg"), std::string::npos);
   EXPECT_NE(art_res->body.find("capture.pcapng"), std::string::npos);
   EXPECT_NE(art_res->body.find("trace.pftrace"), std::string::npos);
 
@@ -140,6 +143,18 @@ TEST(ControlApiContractTest, RestAndWebSocketFullLifecycle) {
   ASSERT_TRUE(dl_sum);
   EXPECT_EQ(dl_sum->status, 200);
   EXPECT_NE(dl_sum->body.find(run1_id), std::string::npos);
+
+  auto dl_md = cli.Get("/api/v1/runs/" + run1_id + "/artifacts/summary.md");
+  ASSERT_TRUE(dl_md);
+  EXPECT_EQ(dl_md->status, 200);
+  EXPECT_NE(dl_md->get_header_value("Content-Type").find("text/markdown"), std::string::npos);
+  EXPECT_NE(dl_md->body.find("latency_breakdown.svg"), std::string::npos);
+
+  auto dl_svg = cli.Get("/api/v1/runs/" + run1_id + "/artifacts/latency_breakdown.svg");
+  ASSERT_TRUE(dl_svg);
+  EXPECT_EQ(dl_svg->status, 200);
+  EXPECT_NE(dl_svg->get_header_value("Content-Type").find("image/svg+xml"), std::string::npos);
+  EXPECT_NE(dl_svg->body.find("<svg"), std::string::npos);
 
   auto bad_file = cli.Get("/api/v1/runs/" + run1_id + "/artifacts/secret.txt");
   ASSERT_TRUE(bad_file);

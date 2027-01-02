@@ -323,6 +323,9 @@ async function setupContractMock(page: Page, opts: MockOptions = {}) {
         run_id: runId,
         output_dir: `work/runs/${runId}`,
         artifacts: [
+          { name: 'summary.md', path: `work/runs/${runId}/summary.md`, download_url: `/api/v1/runs/${runId}/artifacts/summary.md`, size_bytes: 5420, exists: true },
+          { name: 'latency_breakdown.svg', path: `work/runs/${runId}/latency_breakdown.svg`, download_url: `/api/v1/runs/${runId}/artifacts/latency_breakdown.svg`, size_bytes: 9812, exists: true },
+          { name: 'latency_ccdf.svg', path: `work/runs/${runId}/latency_ccdf.svg`, download_url: `/api/v1/runs/${runId}/artifacts/latency_ccdf.svg`, size_bytes: 8420, exists: true },
           { name: 'summary.json', path: `work/runs/${runId}/summary.json`, download_url: `/api/v1/runs/${runId}/artifacts/summary.json`, size_bytes: 2148, exists: true },
           { name: 'metrics.csv', path: `work/runs/${runId}/metrics.csv`, download_url: `/api/v1/runs/${runId}/artifacts/metrics.csv`, size_bytes: 842, exists: true },
           { name: 'capture.pcapng', path: `work/runs/${runId}/capture.pcapng`, download_url: `/api/v1/runs/${runId}/artifacts/capture.pcapng`, size_bytes: 4096, exists: true },
@@ -347,6 +350,9 @@ async function setupContractMock(page: Page, opts: MockOptions = {}) {
         status: 'stopped',
         summary: snap,
         artifacts: [
+          { name: 'summary.md', path: `work/runs/${runId}/summary.md`, download_url: `/api/v1/runs/${runId}/artifacts/summary.md`, size_bytes: 5420, exists: true },
+          { name: 'latency_breakdown.svg', path: `work/runs/${runId}/latency_breakdown.svg`, download_url: `/api/v1/runs/${runId}/artifacts/latency_breakdown.svg`, size_bytes: 9812, exists: true },
+          { name: 'latency_ccdf.svg', path: `work/runs/${runId}/latency_ccdf.svg`, download_url: `/api/v1/runs/${runId}/artifacts/latency_ccdf.svg`, size_bytes: 8420, exists: true },
           { name: 'summary.json', path: `work/runs/${runId}/summary.json`, download_url: `/api/v1/runs/${runId}/artifacts/summary.json`, size_bytes: 2148, exists: true },
           { name: 'metrics.csv', path: `work/runs/${runId}/metrics.csv`, download_url: `/api/v1/runs/${runId}/artifacts/metrics.csv`, size_bytes: 842, exists: true },
           { name: 'capture.pcapng', path: `work/runs/${runId}/capture.pcapng`, download_url: `/api/v1/runs/${runId}/artifacts/capture.pcapng`, size_bytes: 4096, exists: true },
@@ -493,6 +499,7 @@ test('E2E ワークベンチ: 実行・フォーカス維持・単位統一・�
 
   await page.getByTestId('stop-run-btn').click();
   await expect(page.getByTestId('scenario-select')).toBeEnabled();
+  await expect(page.getByTestId('artifact-list')).toContainText('summary.md');
   await expect(page.getByTestId('artifact-list')).toContainText('capture.pcapng');
   await expect(page.getByTestId('copy-path-btn').first()).toBeVisible();
 

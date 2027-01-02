@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" width="960" height="440" role="img" aria-label="遅延分布ヒストグラムとCCDFテール曲線">
+<title>A-1 最小 E2E: CAN FD → ZCU → IEEE 1722 ACF / SO... - 遅延分布ヒストグラムと CCDF テール曲線</title>
+<desc>12 バケット遅延ヒストグラム（左）および対数縦軸 CCDF 超過確率曲線（右）</desc>
+<rect x="1" y="1" width="958" height="438" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="28" y="34" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="18" font-weight="700" fill="#0f172a">遅延分布ヒストグラムと CCDF テール曲線</text>
+<text x="28" y="54" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="12" fill="#475569">IQR: 17.00 ms / RFC 3550 Jitter: 807.1 µs / Deadline: 250.0 ms</text>
+<rect x="24" y="70" width="446" height="346" rx="8" fill="#ffffff" stroke="#e2e8f0"/>
+<text x="40" y="96" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="14" font-weight="600" fill="#0f172a">遅延ヒストグラム（件数・累積 %）</text>
+<rect x="490" y="70" width="446" height="346" rx="8" fill="#ffffff" stroke="#e2e8f0"/>
+<text x="506" y="96" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="14" font-weight="600" fill="#0f172a">CCDF 超過確率（対数縦軸）</text>
+<rect x="72" y="118" width="342" height="224" fill="#f8fafc" stroke="#cbd5e1"/>
+<line x1="72" y1="342.0" x2="414" y2="342.0" stroke="#e2e8f0"/>
+<text x="66" y="346.0" text-anchor="end" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="10" fill="#64748b">0</text>
+<text x="420" y="346.0" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="10" fill="#0f766e">0%</text>
+<line x1="72" y1="286.0" x2="414" y2="286.0" stroke="#e2e8f0"/>
+<text x="66" y="290.0" text-anchor="end" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="10" fill="#64748b">3</text>
+<text x="420" y="290.0" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="10" fill="#0f766e">25%</text>
+<line x1="72" y1="230.0" x2="414" y2="230.0" stroke="#e2e8f0"/>
+<text x="66" y="234.0" text-anchor="end" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="10" fill="#64748b">6</text>
+<text x="420" y="234.0" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="10" fill="#0f766e">50%</text>
+<line x1="72" y1="174.0" x2="414" y2="174.0" stroke="#e2e8f0"/>
+<text x="66" y="178.0" text-anchor="end" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="10" fill="#64748b">8</text>
+<text x="420" y="178.0" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="10" fill="#0f766e">75%</text>
+<line x1="72" y1="118.0" x2="414" y2="118.0" stroke="#e2e8f0"/>
+<text x="66" y="122.0" text-anchor="end" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="10" fill="#64748b">11</text>
+<text x="420" y="122.0" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="10" fill="#0f766e">100%</text>
+<rect x="74.0" y="321.6" width="24.5" height="20.4" rx="2" fill="#3b82f6" fill-opacity="0.85"><title>上限 334.6 µs: 1 件 (累積 2.9%)</title></rect>
+<rect x="131.0" y="321.6" width="24.5" height="20.4" rx="2" fill="#3b82f6" fill-opacity="0.85"><title>上限 766.9 µs: 1 件 (累積 5.9%)</title></rect>
+<rect x="159.5" y="321.6" width="24.5" height="20.4" rx="2" fill="#3b82f6" fill-opacity="0.85"><title>上限 1.16 ms: 1 件 (累積 8.8%)</title></rect>
+<rect x="216.5" y="321.6" width="24.5" height="20.4" rx="2" fill="#3b82f6" fill-opacity="0.85"><title>上限 2.66 ms: 1 件 (累積 11.8%)</title></rect>
+<rect x="245.0" y="301.3" width="24.5" height="40.7" rx="2" fill="#3b82f6" fill-opacity="0.85"><title>上限 4.03 ms: 2 件 (累積 17.6%)</title></rect>
+<rect x="273.5" y="301.3" width="24.5" height="40.7" rx="2" fill="#3b82f6" fill-opacity="0.85"><title>上限 6.10 ms: 2 件 (累積 23.5%)</title></rect>
+<rect x="302.0" y="280.9" width="24.5" height="61.1" rx="2" fill="#3b82f6" fill-opacity="0.85"><title>上限 9.23 ms: 3 件 (累積 32.4%)</title></rect>
+<rect x="330.5" y="260.5" width="24.5" height="81.5" rx="2" fill="#3b82f6" fill-opacity="0.85"><title>上限 13.97 ms: 4 件 (累積 44.1%)</title></rect>
+<rect x="359.0" y="179.1" width="24.5" height="162.9" rx="2" fill="#3b82f6" fill-opacity="0.85"><title>上限 21.15 ms: 8 件 (累積 67.6%)</title></rect>
+<rect x="387.5" y="118.0" width="24.5" height="224.0" rx="2" fill="#3b82f6" fill-opacity="0.85"><title>上限 32.01 ms: 11 件 (累積 100.0%)</title></rect>
+<polyline fill="none" stroke="#0f766e" stroke-width="2" points="86.3,335.4 114.8,335.4 143.3,328.8 171.8,322.2 200.3,322.2 228.8,315.6 257.3,302.5 285.8,289.3 314.3,269.5 342.8,243.2 371.3,190.5 399.8,118.0"/>
+<line x1="231.1" y1="118" x2="231.1" y2="342" stroke="#2563eb" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="414.0" y1="118" x2="414.0" y2="342" stroke="#d97706" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="231.1" y="113" text-anchor="middle" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="10" font-weight="600" fill="#2563eb">p50</text>
+<text x="400.0" y="113" text-anchor="middle" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="10" font-weight="600" fill="#d97706">p99</text>
+<text x="72" y="360" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="10" fill="#475569">221.1 µs</text>
+<text x="243" y="360" text-anchor="middle" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="10" fill="#475569">16.12 ms</text>
+<text x="414" y="360" text-anchor="end" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="10" fill="#475569">32.01 ms</text>
+<rect x="48" y="380" width="11" height="11" rx="2" fill="#3b82f6"/>
+<text x="64" y="390" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="11" fill="#334155">サンプル件数（左軸）</text>
+<line x1="204" y1="386" x2="224" y2="386" stroke="#0f766e" stroke-width="2"/>
+<text x="230" y="390" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="11" fill="#334155">累積割合 %（右軸）</text>
+<rect x="548" y="118" width="366" height="224" fill="#f8fafc" stroke="#cbd5e1"/>
+<line x1="548" y1="118.0" x2="914" y2="118.0" stroke="#e2e8f0"/>
+<text x="542" y="122.0" text-anchor="end" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="10" fill="#64748b">100%</text>
+<line x1="548" y1="174.0" x2="914" y2="174.0" stroke="#e2e8f0"/>
+<text x="542" y="178.0" text-anchor="end" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="10" fill="#64748b">10%</text>
+<line x1="548" y1="230.0" x2="914" y2="230.0" stroke="#e2e8f0"/>
+<text x="542" y="234.0" text-anchor="end" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="10" fill="#64748b">1%</text>
+<line x1="548" y1="286.0" x2="914" y2="286.0" stroke="#e2e8f0"/>
+<text x="542" y="290.0" text-anchor="end" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="10" fill="#64748b">0.1%</text>
+<line x1="548" y1="342.0" x2="914" y2="342.0" stroke="#e2e8f0"/>
+<text x="542" y="346.0" text-anchor="end" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="10" fill="#64748b">0.01%</text>
+<polyline fill="none" stroke="#7c3aed" stroke-width="2.3" points="548.0,118.0 549.3,118.7 551.3,118.7 554.3,119.5 558.8,120.2 565.7,120.2 576.1,121.0 591.8,122.7 615.6,124.5 651.7,127.5 706.3,132.2 788.9,145.4 914.0,342.0"/>
+<circle cx="718.2" cy="134.9" r="4" fill="#2563eb" stroke="#ffffff" stroke-width="1.2"><title>p50: 15.01 ms (超過 50.0%)</title></circle>
+<circle cx="879.5" cy="174.0" r="4" fill="#0891b2" stroke="#ffffff" stroke-width="1.2"><title>p90: 29.02 ms (超過 10.0%)</title></circle>
+<circle cx="891.0" cy="190.9" r="4" fill="#0d9488" stroke="#ffffff" stroke-width="1.2"><title>p95: 30.02 ms (超過 5.0%)</title></circle>
+<circle cx="914.0" cy="230.0" r="4" fill="#d97706" stroke="#ffffff" stroke-width="1.2"><title>p99: 32.01 ms (超過 1.0%)</title></circle>
+<circle cx="914.0" cy="286.0" r="4" fill="#dc2626" stroke="#ffffff" stroke-width="1.2"><title>p99.9: 32.01 ms (超過 0.1%)</title></circle>
+<rect x="700" y="79" width="214" height="24" rx="12" fill="#dcfce7" stroke="#86efac"/>
+<text x="807" y="95" text-anchor="middle" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="10.5" font-weight="600" fill="#166534">Deadline 250.0 ms (PASS)</text>
+<text x="548" y="360" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="10" fill="#475569">221.1 µs</text>
+<text x="731" y="360" text-anchor="middle" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="10" fill="#475569">16.12 ms</text>
+<text x="914" y="360" text-anchor="end" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="10" fill="#475569">32.01 ms</text>
+<line x1="510" y1="386" x2="530" y2="386" stroke="#7c3aed" stroke-width="2.3"/>
+<text x="536" y="390" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="11" fill="#334155">CCDF 超過確率（ヒストグラム）</text>
+<circle cx="746" cy="386" r="4" fill="#d97706"/>
+<text x="756" y="390" font-family="Segoe UI, Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif" font-size="11" fill="#334155">分位点（p50〜p99.9）</text>
+</svg>

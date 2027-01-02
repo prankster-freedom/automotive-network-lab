@@ -1557,7 +1557,7 @@ class WorkbenchApp {
     if (!listSlot) return;
 
     if (s.artifacts.length === 0) {
-      listSlot.innerHTML = `<p class="cell-meta">ランを停止すると summary.json / metrics.csv / capture.pcapng / trace.pftrace がここへ確定表示されます。</p>`;
+      listSlot.innerHTML = `<p class="cell-meta">ランを停止すると summary.md（Lucivo 対応レポート）・SVG グラフ・summary.json / metrics.csv / capture.pcapng / trace.pftrace がここへ確定表示されます。</p>`;
       return;
     }
 

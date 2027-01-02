@@ -216,6 +216,7 @@ jobs:
           Copy-Item -Recurse "ui\dist\*" "$stage\ui\"
           Copy-Item -Recurse "scenarios" "$stage\scenarios"
           Copy-Item -Recurse "protocols" "$stage\protocols"
+          if (Test-Path "samples") { Copy-Item -Recurse "samples" "$stage\samples" }
           Copy-Item "README.md" "$stage\README.md"
           if (Test-Path "release-notes.md") { Copy-Item "release-notes.md" "$stage\release-notes.md" }
 

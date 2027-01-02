@@ -377,6 +377,7 @@ add_library(anl_profiling STATIC
   engine/profiling/etw_provider.cpp
   engine/profiling/metrics_aggregator.cpp
   engine/profiling/summary_exporter.cpp
+  engine/profiling/report_exporter.cpp
   engine/profiling/perfetto_exporter.cpp
 )
 target_compile_features(anl_profiling PUBLIC cxx_std_20)

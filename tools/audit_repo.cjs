@@ -292,6 +292,7 @@ function auditMarkdownLinks() {
     ...walkFiles(path.join(ROOT, 'doc'), (f) => f.endsWith('.md')),
     ...walkFiles(path.join(ROOT, 'protocols'), (f) => f.endsWith('.md')),
     ...walkFiles(path.join(ROOT, 'scenarios'), (f) => f.endsWith('.md')),
+    ...walkFiles(path.join(ROOT, 'samples'), (f) => f.endsWith('.md')),
     ...walkFiles(path.join(ROOT, 'tools'), (f) => f.endsWith('.md')),
   ].filter((f) => fs.existsSync(f));
 
@@ -326,11 +327,29 @@ function auditMarkdownLinks() {
   return { files: mdFiles.length, links: checkedLinks };
 }
 
+// 6. サンプル SVG チャートの基本妥当性監査
+function auditSampleSvgs() {
+  const samplesDir = path.join(ROOT, 'samples');
+  if (!fs.existsSync(samplesDir)) return 0;
+  const svgFiles = walkFiles(samplesDir, (f) => f.endsWith('.svg'));
+  for (const f of svgFiles) {
+    const text = fs.readFileSync(f, 'utf8');
+    if (!text.includes('<svg') || !text.includes('</svg>')) {
+      errors.push(`${rel(f)}: SVG ルート要素 (<svg>...</svg>) が不完全です`);
+    }
+    if (/\b(NaN|Infinity)\b/.test(text)) {
+      errors.push(`${rel(f)}: SVG 座標・属性に NaN または Infinity が含まれています`);
+    }
+  }
+  return svgFiles.length;
+}
+
 const protoCount = auditProtocols();
 const scenarioCount = auditScenarios();
 auditScenarioDocs();
 auditLicenseHygiene();
 const mdStats = auditMarkdownLinks();
+const svgCount = auditSampleSvgs();
 
 for (const w of warnings) {
   console.warn(`[WARN] ${w}`);
@@ -340,7 +359,7 @@ for (const e of errors) {
 }
 
 console.log(
-  `audit_repo: protocols=${protoCount}, scenarios=${scenarioCount}, markdown_files=${mdStats.files}, relative_links=${mdStats.links}, errors=${errors.length}, warnings=${warnings.length}`,
+  `audit_repo: protocols=${protoCount}, scenarios=${scenarioCount}, markdown_files=${mdStats.files}, relative_links=${mdStats.links}, sample_svgs=${svgCount}, errors=${errors.length}, warnings=${warnings.length}`,
 );
 
 if (errors.length > 0) {
